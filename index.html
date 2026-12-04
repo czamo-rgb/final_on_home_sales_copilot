@@ -1,31 +1,364 @@
-<!DOCTYPE html>
-<!-- A placeholder from the Home Sales template. Replace this file with your site's first page. -->
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Under construction</title>
-  <!-- An empty icon, so the browser doesn't log an error looking for favicon.ico -->
+  <meta name="description" content="A data-driven report on home sale prices across college-town cities.">
+  <title>College-town home sales | Price report</title>
   <link rel="icon" href="data:,">
   <style>
-    :root { color-scheme: light dark; }
-    body {
-      max-width: 40rem;
-      margin: 0 auto;
-      padding: 3rem 1rem;
+    :root {
+      color-scheme: light;
       font-family: system-ui, sans-serif;
-      line-height: 1.5;
+      color: #172b3a;
+      background: #f4f7f8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink-muted: #526674;
+      --line: #d7e0e5;
+      --blue: #176b87;
+      --orange: #bc5b2b;
     }
-    footer { margin-top: 3rem; font-size: 0.875rem; opacity: 0.75; }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    header {
+      padding: 3.5rem max(1.25rem, calc((100% - 68rem) / 2));
+      color: #fff;
+      background: #123849;
+    }
+
+    header p { max-width: 44rem; margin-bottom: 0; color: #d6e8ed; }
+
+    main {
+      max-width: 72rem;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    section {
+      margin: 0 0 2rem;
+      padding: clamp(1.25rem, 3vw, 2rem);
+      border: 1px solid var(--line);
+      border-radius: 0.8rem;
+      background: #fff;
+      box-shadow: 0 0.25rem 1rem #193b4a0b;
+    }
+
+    h1, h2, h3 { line-height: 1.2; }
+    h1 { max-width: 44rem; margin: 0.35rem 0 0; font-size: clamp(2rem, 5vw, 3.25rem); }
+    h2 { margin-top: 0; font-size: clamp(1.35rem, 3vw, 1.8rem); }
+    h3 { margin: 0.5rem 0; font-size: 1rem; }
+    p { max-width: 68ch; }
+    .eyebrow { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+    .answer { font-size: 1.1rem; }
+    .answer strong { color: #105b70; }
+    .chart-note, .source { color: var(--ink-muted); font-size: 0.9rem; }
+
+    .chart {
+      display: grid;
+      gap: 0.65rem;
+      margin: 1.4rem 0;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: minmax(9.5rem, 12rem) minmax(0, 1fr);
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .city { font-weight: 650; }
+    .bar-line { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+    .bar-track { flex: 1; min-width: 2rem; height: 0.85rem; overflow: hidden; border-radius: 1rem; background: #edf2f4; }
+    .bar { height: 100%; min-width: 2px; border-radius: inherit; background: var(--blue); }
+    .bar-value { min-width: 7.6rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+    .paired-chart { gap: 0.9rem; }
+    .paired-chart .chart-row { align-items: start; }
+    .paired-values { display: grid; gap: 0.35rem; min-width: 0; }
+    .paired-values .bar-line { gap: 0.5rem; }
+    .paired-values .bar { background: var(--blue); }
+    .paired-values .bar.median { background: var(--orange); }
+    .paired-values .bar-value { min-width: 8rem; font-size: 0.9rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 0; color: var(--ink-muted); font-size: 0.9rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .swatch { width: 0.75rem; height: 0.75rem; border-radius: 2px; background: var(--blue); }
+    .swatch.median { background: var(--orange); }
+    .gap { margin-left: auto; color: #172b3a; font-weight: 700; white-space: nowrap; }
+
+    .status { padding: 1rem; border-radius: 0.5rem; background: #eaf3f5; color: #244b5a; }
+    .status.error { background: #fff0ed; color: #7a2417; }
+    footer { padding: 0 1.25rem 2rem; text-align: center; }
+
+    @media (max-width: 600px) {
+      main { padding: 1rem; }
+      header { padding: 2.5rem 1.25rem; }
+      .chart-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+      .bar-value { min-width: 7rem; }
+      .paired-values .bar-value { min-width: 7.2rem; font-size: 0.82rem; }
+      .gap { margin-left: 0; }
+    }
   </style>
 </head>
 <body>
+  <header>
+    <p class="eyebrow">College-town home sales</p>
+    <h1>What homes sold for across college-town cities</h1>
+    <p>Two views of sale prices, calculated from every row in the dataset in your browser.</p>
+  </header>
+
   <main>
-    <h1>This site is under construction</h1>
-    <p>It will show findings from the College-town home sales dataset.</p>
+    <p id="status" class="status" role="status">Loading and analyzing the sales data…</p>
+
+    <section aria-labelledby="q1-heading">
+      <p class="eyebrow">Question 1</p>
+      <h2 id="q1-heading">Which city has the highest median sale price?</h2>
+      <p id="q1-answer" class="answer">Calculating city medians…</p>
+      <p class="chart-note">Median sale price by city, using only valid prices from $10,000 to $5,000,000 inclusive. Bar lengths share one scale.</p>
+      <div id="q1-chart" class="chart" role="list" aria-label="Median sale price in every city"></div>
+    </section>
+
+    <section aria-labelledby="q2-heading">
+      <p class="eyebrow">Question 2</p>
+      <h2 id="q2-heading">Where does the mean sit furthest above the median?</h2>
+      <p id="q2-answer" class="answer">Calculating means and medians…</p>
+      <p id="q2-explanation"></p>
+      <p class="chart-note">Mean and median sale price by city, using all rows with no price rule. Bar lengths share one scale.</p>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch"></i>Mean</span>
+        <span><i class="swatch median"></i>Median</span>
+        <span class="gap">Mean above median</span>
+      </div>
+      <div id="q2-chart" class="chart paired-chart" role="list" aria-label="Mean and median sale prices in every city"></div>
+    </section>
   </main>
+
   <footer>
-    <p>Data: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.</p>
+    <p class="source">Data: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.</p>
   </footer>
+
+  <script>
+    const money = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 2
+    });
+    const percent = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1
+    });
+
+    function parseCsv(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let quoted = false;
+
+      for (let i = 0; i < text.length; i += 1) {
+        const char = text[i];
+        if (quoted) {
+          if (char === '"' && text[i + 1] === '"') {
+            field += '"';
+            i += 1;
+          } else if (char === '"') {
+            quoted = false;
+          } else {
+            field += char;
+          }
+        } else if (char === '"' && field.length === 0) {
+          quoted = true;
+        } else if (char === ",") {
+          row.push(field);
+          field = "";
+        } else if (char === "\n" || char === "\r") {
+          if (char === "\r" && text[i + 1] === "\n") i += 1;
+          row.push(field);
+          if (row.some((value) => value !== "")) rows.push(row);
+          row = [];
+          field = "";
+        } else {
+          field += char;
+        }
+      }
+
+      if (field !== "" || row.length > 0) {
+        row.push(field);
+        if (row.some((value) => value !== "")) rows.push(row);
+      }
+
+      if (quoted) throw new Error("The CSV contains an unfinished quoted field.");
+      if (rows.length < 2) throw new Error("The CSV does not contain any sale rows.");
+
+      const headers = rows[0].map((header) => header.trim());
+      const cityIndex = headers.indexOf("city");
+      const stateIndex = headers.indexOf("state");
+      const priceIndex = headers.indexOf("sale_price");
+      if ([cityIndex, stateIndex, priceIndex].some((index) => index < 0)) {
+        throw new Error("The CSV is missing a required city, state, or sale_price column.");
+      }
+
+      return rows.slice(1).map((values, index) => {
+        if (values.length !== headers.length) {
+          throw new Error(`CSV row ${index + 2} has ${values.length} fields; expected ${headers.length}.`);
+        }
+        const price = Number(values[priceIndex]);
+        if (!Number.isFinite(price)) throw new Error(`CSV row ${index + 2} has an invalid sale_price.`);
+        return {
+          city: `${values[cityIndex]}, ${values[stateIndex]}`,
+          price
+        };
+      });
+    }
+
+    function median(values) {
+      const ordered = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(ordered.length / 2);
+      return ordered.length % 2 === 0
+        ? (ordered[middle - 1] + ordered[middle]) / 2
+        : ordered[middle];
+    }
+
+    function chartRow(city, value, max, label, barClass = "") {
+      const row = document.createElement("div");
+      row.className = "chart-row";
+      row.setAttribute("role", "listitem");
+
+      const cityLabel = document.createElement("span");
+      cityLabel.className = "city";
+      cityLabel.textContent = city;
+
+      const line = document.createElement("div");
+      line.className = "bar-line";
+      line.setAttribute("aria-label", label);
+      const track = document.createElement("div");
+      track.className = "bar-track";
+      const bar = document.createElement("div");
+      bar.className = `bar ${barClass}`.trim();
+      bar.style.width = `${Math.max(0, (value / max) * 100)}%`;
+      track.append(bar);
+      const valueLabel = document.createElement("span");
+      valueLabel.className = "bar-value";
+      valueLabel.textContent = label;
+      line.append(track, valueLabel);
+      row.append(cityLabel, line);
+      return row;
+    }
+
+    function render() {
+      fetch("data/college_town_home_sales.csv")
+        .then((response) => {
+          if (!response.ok) throw new Error(`Could not load the sales data (HTTP ${response.status}).`);
+          return response.text();
+        })
+        .then((text) => {
+          const sales = parseCsv(text);
+          const allCities = new Map();
+          const validCities = new Map();
+
+          for (const sale of sales) {
+            if (!allCities.has(sale.city)) allCities.set(sale.city, []);
+            allCities.get(sale.city).push(sale.price);
+            if (sale.price >= 10000 && sale.price <= 5000000) {
+              if (!validCities.has(sale.city)) validCities.set(sale.city, []);
+              validCities.get(sale.city).push(sale.price);
+            }
+          }
+
+          const validSummaries = [...validCities].map(([city, prices]) => ({
+            city,
+            median: median(prices)
+          })).sort((a, b) => b.median - a.median || a.city.localeCompare(b.city));
+          const allSummaries = [...allCities].map(([city, prices]) => {
+            const mean = prices.reduce((sum, price) => sum + price, 0) / prices.length;
+            const middle = median(prices);
+            return {
+              city,
+              mean,
+              median: middle,
+              gap: ((mean - middle) / middle) * 100,
+              prices
+            };
+          }).sort((a, b) => b.gap - a.gap || a.city.localeCompare(b.city));
+
+          if (validSummaries.length === 0 || allSummaries.length === 0) {
+            throw new Error("The CSV did not contain usable city price data.");
+          }
+
+          const q1Winner = validSummaries[0];
+          const q1Answer = document.querySelector("#q1-answer");
+          const q1City = document.createElement("strong");
+          q1City.textContent = q1Winner.city;
+          const q1Price = document.createElement("strong");
+          q1Price.textContent = money.format(q1Winner.median);
+          q1Answer.replaceChildren(q1City, document.createTextNode(" has the highest median valid sale price at "), q1Price, document.createTextNode("."));
+          const q1Max = Math.max(...validSummaries.map((summary) => summary.median));
+          const q1Chart = document.querySelector("#q1-chart");
+          for (const summary of validSummaries) {
+            q1Chart.append(chartRow(summary.city, summary.median, q1Max, money.format(summary.median)));
+          }
+
+          const q2Winner = allSummaries[0];
+          const q2Answer = document.querySelector("#q2-answer");
+          const q2Parts = [
+            [q2Winner.city, " has the largest mean-above-median gap: its mean of "],
+            [money.format(q2Winner.mean), " is "],
+            [`${percent.format(q2Winner.gap)}%`, " above its median of "],
+            [money.format(q2Winner.median), "."]
+          ];
+          q2Answer.replaceChildren(...q2Parts.flatMap(([value, following]) => {
+            const strong = document.createElement("strong");
+            strong.textContent = value;
+            return [strong, document.createTextNode(following)];
+          }));
+          const extremeSales = q2Winner.prices.filter((price) => price > 5000000);
+          const q2Explanation = extremeSales.length
+            ? `The long upper tail lifts the mean: ${q2Winner.city} has ${extremeSales.length} sale${extremeSales.length === 1 ? "" : "s"} above $5 million, including one at ${money.format(Math.max(...q2Winner.prices))}.`
+            : `The long upper tail of sale prices lifts the mean above the median in ${q2Winner.city}.`;
+          document.querySelector("#q2-explanation").textContent =
+            `${q2Explanation} All rows are included here, so no price rule removes their influence.`;
+
+          const q2Max = Math.max(...allSummaries.flatMap((summary) => [summary.mean, summary.median]));
+          const q2Chart = document.querySelector("#q2-chart");
+          for (const summary of allSummaries) {
+            const row = document.createElement("div");
+            row.className = "chart-row";
+            const cityLabel = document.createElement("span");
+            cityLabel.className = "city";
+            cityLabel.textContent = summary.city;
+            const values = document.createElement("div");
+            values.className = "paired-values";
+            const meanLine = chartRow(summary.city, summary.mean, q2Max, money.format(summary.mean)).children[1];
+            meanLine.setAttribute("aria-label", `Mean ${money.format(summary.mean)}`);
+            const medianLine = chartRow(summary.city, summary.median, q2Max, money.format(summary.median), "median").children[1];
+            medianLine.setAttribute("aria-label", `Median ${money.format(summary.median)}`);
+            values.append(meanLine, medianLine);
+            const gap = document.createElement("span");
+            gap.className = "gap";
+            gap.textContent = `${percent.format(summary.gap)}%`;
+            gap.setAttribute("aria-label", `${percent.format(summary.gap)} percent above median`);
+            values.append(gap);
+            row.append(cityLabel, values);
+            row.setAttribute("role", "listitem");
+            q2Chart.append(row);
+          }
+
+          const status = document.querySelector("#status");
+          status.textContent = `Analyzed ${sales.length.toLocaleString("en-US")} sales across ${allSummaries.length} cities.`;
+        })
+        .catch((error) => {
+          const status = document.querySelector("#status");
+          status.classList.add("error");
+          status.textContent = `The report could not be calculated: ${error.message}`;
+        });
+    }
+
+    render();
+  </script>
 </body>
 </html>
