@@ -78,19 +78,24 @@
     .bar-track { flex: 1; min-width: 2rem; height: 0.85rem; overflow: hidden; border-radius: 1rem; background: #edf2f4; }
     .bar { height: 100%; min-width: 2px; border-radius: inherit; background: var(--blue); }
     .bar-value { min-width: 7.6rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-
-    .paired-chart { gap: 0.9rem; }
-    .paired-chart .chart-row { align-items: start; }
-    .paired-values { display: grid; gap: 0.35rem; min-width: 0; }
-    .paired-values .bar-line { gap: 0.5rem; }
-    .paired-values .bar { background: var(--blue); }
-    .paired-values .bar.median { background: var(--orange); }
-    .paired-values .bar-value { min-width: 8rem; font-size: 0.9rem; }
-    .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 0; color: var(--ink-muted); font-size: 0.9rem; }
-    .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-    .swatch { width: 0.75rem; height: 0.75rem; border-radius: 2px; background: var(--blue); }
-    .swatch.median { background: var(--orange); }
-    .gap { margin-left: auto; color: #172b3a; font-weight: 700; white-space: nowrap; }
+    .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .scatter-grid { stroke: var(--line); stroke-width: 1; }
+    .scatter-axis { fill: var(--ink-muted); font-size: 12px; }
+    .scatter-point { fill: var(--blue); stroke: #fff; stroke-width: 2; }
+    .scatter-point.highlight { fill: var(--orange); }
+    .slope-line { stroke: #7b99a5; stroke-width: 2; }
+    .slope-line.changed { stroke: var(--orange); stroke-width: 3; }
+    .slope-dot { fill: var(--blue); stroke: #fff; stroke-width: 2; }
+    .slope-dot.changed { fill: var(--orange); }
+    .chart-data {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+      gap: 0.45rem 1.5rem;
+      margin-top: 1rem;
+    }
+    .chart-data p { margin: 0; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+    .chart-data strong { color: #105b70; }
+    .chart-note { margin-bottom: 0.5rem; }
 
     .status { padding: 1rem; border-radius: 0.5rem; background: #eaf3f5; color: #244b5a; }
     .status.error { background: #fff0ed; color: #7a2417; }
@@ -99,10 +104,7 @@
     @media (max-width: 600px) {
       main { padding: 1rem; }
       header { padding: 2.5rem 1.25rem; }
-      .chart-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
-      .bar-value { min-width: 7rem; }
-      .paired-values .bar-value { min-width: 7.2rem; font-size: 0.82rem; }
-      .gap { margin-left: 0; }
+      .chart-data { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -110,14 +112,14 @@
   <header>
     <p class="eyebrow">College-town home sales</p>
     <h1>What homes sold for across college-town cities</h1>
-    <p>Two views of sale prices, calculated from every row in the dataset in your browser.</p>
+    <p>Three views of sale prices and city rankings, calculated from every row in the dataset in your browser.</p>
   </header>
 
   <main>
     <p id="status" class="status" role="status">Loading and analyzing the sales data…</p>
 
     <section aria-labelledby="q1-heading">
-      <p class="eyebrow">Question 1</p>
+      <p class="eyebrow">Q1</p>
       <h2 id="q1-heading">Which city has the highest median sale price?</h2>
       <p id="q1-answer" class="answer">Calculating city medians…</p>
       <p class="chart-note">Median sale price by city, using only valid prices from $10,000 to $5,000,000 inclusive. Bar lengths share one scale.</p>
@@ -125,17 +127,22 @@
     </section>
 
     <section aria-labelledby="q2-heading">
-      <p class="eyebrow">Question 2</p>
+      <p class="eyebrow">Q2</p>
       <h2 id="q2-heading">Where does the mean sit furthest above the median?</h2>
       <p id="q2-answer" class="answer">Calculating means and medians…</p>
       <p id="q2-explanation"></p>
-      <p class="chart-note">Mean and median sale price by city, using all rows with no price rule. Bar lengths share one scale.</p>
-      <div class="legend" aria-hidden="true">
-        <span><i class="swatch"></i>Mean</span>
-        <span><i class="swatch median"></i>Median</span>
-        <span class="gap">Mean above median</span>
-      </div>
-      <div id="q2-chart" class="chart paired-chart" role="list" aria-label="Mean and median sale prices in every city"></div>
+      <p class="chart-note">Scatter plot of each city's mean (vertical axis) against its median (horizontal axis), using all rows.</p>
+      <div id="q2-chart" class="chart" aria-label="Mean versus median sale price for every city"></div>
+      <div id="q2-data" class="chart-data" role="list" aria-label="Mean, median, and gap for every city"></div>
+    </section>
+
+    <section aria-labelledby="q3-heading">
+      <p class="eyebrow">Q3</p>
+      <h2 id="q3-heading">How do city mean-price ranks change with valid prices only?</h2>
+      <p id="q3-answer" class="answer">Calculating city rankings…</p>
+      <p class="chart-note">Slope chart comparing mean sale-price ranks across all rows and valid prices ($10,000–$5,000,000 inclusive). Rank 1 is the highest mean.</p>
+      <div id="q3-chart" class="chart" aria-label="City mean-price ranks with all rows versus valid prices only"></div>
+      <div id="q3-data" class="chart-data" role="list" aria-label="Exact city ranks under both price rules"></div>
     </section>
   </main>
 
@@ -224,6 +231,17 @@
         : ordered[middle];
     }
 
+    function svgElement(name, attributes = {}) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+      return element;
+    }
+
+    function compactMoney(value) {
+      if (value === 0) return "$0";
+      return value >= 1000000 ? `$${value / 1000000}M` : `$${value / 1000}k`;
+    }
+
     function chartRow(city, value, max, label, barClass = "") {
       const row = document.createElement("div");
       row.className = "chart-row";
@@ -276,10 +294,13 @@
           })).sort((a, b) => b.median - a.median || a.city.localeCompare(b.city));
           const allSummaries = [...allCities].map(([city, prices]) => {
             const mean = prices.reduce((sum, price) => sum + price, 0) / prices.length;
+            const validPrices = validCities.get(city);
+            if (!validPrices?.length) throw new Error(`${city} has no sale prices within the valid range.`);
             const middle = median(prices);
             return {
               city,
               mean,
+              validMean: validPrices.reduce((sum, price) => sum + price, 0) / validPrices.length,
               median: middle,
               gap: ((mean - middle) / middle) * 100,
               prices
@@ -323,30 +344,179 @@
           document.querySelector("#q2-explanation").textContent =
             `${q2Explanation} All rows are included here, so no price rule removes their influence.`;
 
-          const q2Max = Math.max(...allSummaries.flatMap((summary) => [summary.mean, summary.median]));
           const q2Chart = document.querySelector("#q2-chart");
-          for (const summary of allSummaries) {
-            const row = document.createElement("div");
-            row.className = "chart-row";
-            const cityLabel = document.createElement("span");
-            cityLabel.className = "city";
-            cityLabel.textContent = summary.city;
-            const values = document.createElement("div");
-            values.className = "paired-values";
-            const meanLine = chartRow(summary.city, summary.mean, q2Max, money.format(summary.mean)).children[1];
-            meanLine.setAttribute("aria-label", `Mean ${money.format(summary.mean)}`);
-            const medianLine = chartRow(summary.city, summary.median, q2Max, money.format(summary.median), "median").children[1];
-            medianLine.setAttribute("aria-label", `Median ${money.format(summary.median)}`);
-            values.append(meanLine, medianLine);
-            const gap = document.createElement("span");
-            gap.className = "gap";
-            gap.textContent = `${percent.format(summary.gap)}%`;
-            gap.setAttribute("aria-label", `${percent.format(summary.gap)} percent above median`);
-            values.append(gap);
-            row.append(cityLabel, values);
-            row.setAttribute("role", "listitem");
-            q2Chart.append(row);
+          const scatterWidth = 800;
+          const scatterHeight = 500;
+          const scatterLeft = 76;
+          const scatterRight = 30;
+          const scatterTop = 25;
+          const scatterBottom = 62;
+          const scatterAxisMax = Math.ceil(Math.max(...allSummaries.flatMap((summary) => [summary.mean, summary.median])) / 250000) * 250000;
+          const scatterX = (value) => scatterLeft + (value / scatterAxisMax) * (scatterWidth - scatterLeft - scatterRight);
+          const scatterY = (value) => scatterHeight - scatterBottom - (value / scatterAxisMax) * (scatterHeight - scatterTop - scatterBottom);
+          const scatter = svgElement("svg", {
+            class: "chart-svg",
+            viewBox: `0 0 ${scatterWidth} ${scatterHeight}`,
+            role: "img",
+            "aria-label": "Scatter plot with city median price on the horizontal axis and mean price on the vertical axis"
+          });
+          const ticks = 4;
+          for (let tick = 0; tick <= ticks; tick += 1) {
+            const value = (scatterAxisMax / ticks) * tick;
+            const x = scatterX(value);
+            const y = scatterY(value);
+            scatter.append(
+              svgElement("line", { x1: x, y1: scatterTop, x2: x, y2: scatterHeight - scatterBottom, class: "scatter-grid" }),
+              svgElement("line", { x1: scatterLeft, y1: y, x2: scatterWidth - scatterRight, y2: y, class: "scatter-grid" })
+            );
+            const xLabel = svgElement("text", { x, y: scatterHeight - scatterBottom + 22, "text-anchor": "middle", class: "scatter-axis" });
+            xLabel.textContent = compactMoney(value);
+            const yLabel = svgElement("text", { x: scatterLeft - 10, y: y + 4, "text-anchor": "end", class: "scatter-axis" });
+            yLabel.textContent = compactMoney(value);
+            scatter.append(xLabel, yLabel);
           }
+          const xAxisLabel = svgElement("text", {
+            x: (scatterLeft + scatterWidth - scatterRight) / 2,
+            y: scatterHeight - 10,
+            "text-anchor": "middle",
+            class: "scatter-axis"
+          });
+          xAxisLabel.textContent = "Median sale price";
+          const yAxisLabel = svgElement("text", {
+            x: 18,
+            y: (scatterTop + scatterHeight - scatterBottom) / 2,
+            transform: `rotate(-90 18 ${(scatterTop + scatterHeight - scatterBottom) / 2})`,
+            "text-anchor": "middle",
+            class: "scatter-axis"
+          });
+          yAxisLabel.textContent = "Mean sale price";
+          scatter.append(xAxisLabel, yAxisLabel);
+          const q2Data = document.querySelector("#q2-data");
+          for (const summary of allSummaries) {
+            const point = svgElement("circle", {
+              cx: scatterX(summary.median),
+              cy: scatterY(summary.mean),
+              r: 7,
+              class: summary === q2Winner ? "scatter-point highlight" : "scatter-point",
+              tabindex: 0,
+              "aria-label": `${summary.city}: mean ${money.format(summary.mean)}, median ${money.format(summary.median)}, ${percent.format(summary.gap)} percent above median`
+            });
+            const tooltip = svgElement("title");
+            tooltip.textContent = `${summary.city}: mean ${money.format(summary.mean)}, median ${money.format(summary.median)}, ${percent.format(summary.gap)}% above median`;
+            point.append(tooltip);
+            scatter.append(point);
+            const dataLine = document.createElement("p");
+            dataLine.setAttribute("role", "listitem");
+            const cityName = document.createElement("strong");
+            cityName.textContent = `${summary.city}: `;
+            dataLine.append(
+              cityName,
+              document.createTextNode(`mean ${money.format(summary.mean)}; median ${money.format(summary.median)}; ${percent.format(summary.gap)}% above median`)
+            );
+            q2Data.append(dataLine);
+          }
+          q2Chart.append(scatter);
+
+          const rankByMean = (summaries, getMean) => new Map(
+            [...summaries].sort((a, b) => getMean(b) - getMean(a) || a.city.localeCompare(b.city))
+              .map((summary, index) => [summary.city, index + 1])
+          );
+          const allRanks = rankByMean(allSummaries, (summary) => summary.mean);
+          const validRanks = rankByMean(allSummaries, (summary) => summary.validMean);
+          const q3Summaries = allSummaries.map((summary) => ({
+            ...summary,
+            allRank: allRanks.get(summary.city),
+            validRank: validRanks.get(summary.city),
+            rankChange: validRanks.get(summary.city) - allRanks.get(summary.city)
+          })).sort((a, b) => a.allRank - b.allRank);
+          const changedCities = q3Summaries.filter((summary) => summary.rankChange !== 0);
+          const q3Answer = document.querySelector("#q3-answer");
+          const changeText = changedCities.length
+            ? changedCities.map((summary) => {
+              const direction = summary.rankChange > 0 ? "drops" : "rises";
+              const positions = Math.abs(summary.rankChange);
+              return `${summary.city} ${direction} ${positions} ${positions === 1 ? "position" : "positions"} (${summary.allRank}→${summary.validRank})`;
+            }).join("; ")
+            : "No cities change rank";
+          q3Answer.textContent =
+            `${changedCities.length} ${changedCities.length === 1 ? "city changes" : "cities change"} rank: ${changeText}. ${q3Summaries.length - changedCities.length} other cities keep their ranks.`;
+
+          const q3Chart = document.querySelector("#q3-chart");
+          const slopeWidth = 800;
+          const slopeTop = 52;
+          const slopeStep = 29;
+          const slopeHeight = slopeTop * 2 + (q3Summaries.length - 1) * slopeStep;
+          const slopeLeft = 190;
+          const slopeRight = 610;
+          const rankY = (rank) => slopeTop + (rank - 1) * slopeStep;
+          const slope = svgElement("svg", {
+            class: "chart-svg",
+            viewBox: `0 0 ${slopeWidth} ${slopeHeight}`,
+            role: "img",
+            "aria-label": "Slope chart comparing each city's rank with all rows and valid prices only; rank 1 is highest"
+          });
+          const allTitle = svgElement("text", { x: slopeLeft, y: 22, "text-anchor": "middle", class: "scatter-axis" });
+          allTitle.textContent = "All rows";
+          const validTitle = svgElement("text", { x: slopeRight, y: 22, "text-anchor": "middle", class: "scatter-axis" });
+          validTitle.textContent = "Valid prices";
+          slope.append(allTitle, validTitle);
+          for (const summary of q3Summaries) {
+            const changed = summary.rankChange !== 0;
+            const changeLabel = summary.rankChange > 0
+              ? `down ${summary.rankChange}`
+              : summary.rankChange < 0
+                ? `up ${Math.abs(summary.rankChange)}`
+                : "no change";
+            const line = svgElement("line", {
+              x1: slopeLeft,
+              y1: rankY(summary.allRank),
+              x2: slopeRight,
+              y2: rankY(summary.validRank),
+              class: changed ? "slope-line changed" : "slope-line",
+              tabindex: 0,
+              "aria-label": `${summary.city}: rank ${summary.allRank} with all rows, rank ${summary.validRank} with valid prices, ${changeLabel}`
+            });
+            const tooltip = svgElement("title");
+            tooltip.textContent = `${summary.city}: all rows ${summary.allRank}; valid prices ${summary.validRank}; ${changeLabel}`;
+            line.append(tooltip);
+            slope.append(
+              line,
+              svgElement("circle", { cx: slopeLeft, cy: rankY(summary.allRank), r: 5, class: changed ? "slope-dot changed" : "slope-dot" }),
+              svgElement("circle", { cx: slopeRight, cy: rankY(summary.validRank), r: 5, class: changed ? "slope-dot changed" : "slope-dot" })
+            );
+            const leftRank = svgElement("text", {
+              x: slopeLeft - 14,
+              y: rankY(summary.allRank) + 4,
+              "text-anchor": "end",
+              class: "scatter-axis"
+            });
+            leftRank.textContent = String(summary.allRank);
+            const rightRank = svgElement("text", {
+              x: slopeRight + 14,
+              y: rankY(summary.validRank) + 4,
+              class: "scatter-axis"
+            });
+            rightRank.textContent = String(summary.validRank);
+            slope.append(leftRank, rightRank);
+          }
+          const q3Data = document.querySelector("#q3-data");
+          for (const summary of q3Summaries) {
+            const dataLine = document.createElement("p");
+            dataLine.setAttribute("role", "listitem");
+            const cityName = document.createElement("strong");
+            cityName.textContent = `${summary.city}: `;
+            const change = summary.rankChange > 0
+              ? `down ${summary.rankChange}`
+              : summary.rankChange < 0
+                ? `up ${Math.abs(summary.rankChange)}`
+                : "unchanged";
+            dataLine.append(
+              cityName,
+              document.createTextNode(`all rows #${summary.allRank}; valid prices #${summary.validRank}; ${change}`)
+            );
+            q3Data.append(dataLine);
+          }
+          q3Chart.append(slope);
 
           const status = document.querySelector("#status");
           status.textContent = `Analyzed ${sales.length.toLocaleString("en-US")} sales across ${allSummaries.length} cities.`;
