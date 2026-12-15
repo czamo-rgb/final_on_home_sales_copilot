@@ -100,6 +100,8 @@
     .monthly-line { fill: none; stroke: var(--blue); stroke-width: 3; }
     .monthly-point { fill: var(--orange); stroke: #fff; stroke-width: 2; }
     .monthly-value { fill: #172b3a; font-size: 12px; font-weight: 700; }
+    .distance-bar { fill: var(--blue); }
+    .distance-median { stroke: var(--orange); stroke-width: 3; stroke-dasharray: 6 4; }
     .scatter-point { fill: var(--blue); stroke: #fff; stroke-width: 2; }
     .scatter-point.highlight { fill: var(--orange); }
     .slope-line { stroke: #7b99a5; stroke-width: 2; }
@@ -133,7 +135,7 @@
   <header>
     <p class="eyebrow">College-town home sales</p>
     <h1>What homes sold for across college-town cities</h1>
-    <p>Nine views of sale prices, city rankings, days on market and property taxes, calculated from the dataset in your browser.</p>
+    <p>Ten views of sale prices, city rankings, days on market, property taxes and campus distance, calculated from the dataset in your browser.</p>
   </header>
 
   <main>
@@ -243,6 +245,27 @@
       <div id="q9-chart" class="chart" aria-label="Monthly sale counts for the selected city and year"></div>
       <div id="q9-data" class="chart-data" role="list" aria-label="Sale counts for January through December"></div>
     </section>
+
+    <section aria-labelledby="q10-heading">
+      <p class="eyebrow">Q10</p>
+      <h2 id="q10-heading">What is the median distance to campus for the selected filters?</h2>
+      <div class="range-inputs">
+        <label for="q10-campus">Campus area
+          <select id="q10-campus" aria-label="Select a campus area">
+            <option value="University of Florida" selected>University of Florida</option>
+          </select>
+        </label>
+        <label for="q10-budget">Maximum budget
+          <input id="q10-budget" type="number" min="10000" max="5000000" step="1" value="500000">
+        </label>
+        <label for="q10-min-bedrooms">Minimum bedrooms
+          <input id="q10-min-bedrooms" type="number" min="1" step="1" value="3">
+        </label>
+      </div>
+      <p id="q10-answer" class="answer">Calculating campus distance…</p>
+      <p class="chart-note">Uses sales in the selected campus area with at least the selected bedroom count and sale prices from $10,000 up to the maximum budget, inclusive. The histogram uses 1-mile bins; the dashed line marks the median miles_to_campus.</p>
+      <div id="q10-chart" class="chart" aria-label="Distribution of miles to campus for sales meeting the selected filters"></div>
+    </section>
   </main>
 
   <footer>
@@ -269,6 +292,10 @@
     const taxRateFormat = new Intl.NumberFormat("en-US", {
       minimumFractionDigits: 4,
       maximumFractionDigits: 4
+    });
+    const milesFormat = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
 
     function parseCsv(text) {
@@ -318,12 +345,13 @@
       const priceIndex = headers.indexOf("sale_price");
       const campusIndex = headers.indexOf("university");
       const bedroomsIndex = headers.indexOf("beds");
+      const milesIndex = headers.indexOf("miles_to_campus");
       const saleDateIndex = headers.indexOf("sale_date");
       const listDateIndex = headers.indexOf("list_date");
       const contractDateIndex = headers.indexOf("contract_date");
       const taxIndex = headers.indexOf("tax_annual_amount");
-      if ([cityIndex, stateIndex, priceIndex, campusIndex, bedroomsIndex, saleDateIndex, listDateIndex, contractDateIndex, taxIndex].some((index) => index < 0)) {
-        throw new Error("The CSV is missing a required city, state, sale_price, university, beds, sale_date, list_date, contract_date, or tax_annual_amount column.");
+      if ([cityIndex, stateIndex, priceIndex, campusIndex, bedroomsIndex, milesIndex, saleDateIndex, listDateIndex, contractDateIndex, taxIndex].some((index) => index < 0)) {
+        throw new Error("The CSV is missing a required city, state, sale_price, university, beds, miles_to_campus, sale_date, list_date, contract_date, or tax_annual_amount column.");
       }
 
       return rows.slice(1).map((values, index) => {
@@ -339,6 +367,10 @@
         }
         const bedrooms = Number(values[bedroomsIndex]);
         if (!Number.isInteger(bedrooms)) throw new Error(`CSV row ${index + 2} has an invalid bedroom count.`);
+        const milesToCampus = Number(values[milesIndex]);
+        if (!Number.isFinite(milesToCampus) || milesToCampus < 0) {
+          throw new Error(`CSV row ${index + 2} has an invalid miles_to_campus value.`);
+        }
         const listDate = values[listDateIndex];
         const contractDate = values[contractDateIndex];
         let daysOnMarket = null;
@@ -354,6 +386,7 @@
           city: `${values[cityIndex]}, ${values[stateIndex]}`,
           price,
           bedrooms,
+          milesToCampus,
           campus: values[campusIndex],
           saleDate: values[saleDateIndex],
           listDate,
@@ -694,6 +727,150 @@
       const chart = document.querySelector("#q9-chart");
       chart.replaceChildren(svg);
       document.querySelector("#q9-data").setAttribute("aria-label", `Monthly sale counts for ${city} in ${year}`);
+    }
+
+    function renderCampusBudgetDistance(sales, campus, budget, minBedrooms) {
+      const answer = document.querySelector("#q10-answer");
+      const chart = document.querySelector("#q10-chart");
+      chart.replaceChildren();
+
+      if (
+        !Number.isInteger(budget) ||
+        budget < 10000 ||
+        budget > 5000000 ||
+        !Number.isInteger(minBedrooms) ||
+        minBedrooms < 1
+      ) {
+        answer.textContent = "Enter a whole-dollar budget from $10,000 to $5,000,000 and a positive whole-number minimum bedroom count.";
+        return;
+      }
+
+      const matches = sales.filter((sale) =>
+        sale.campus === campus &&
+        sale.price >= 10000 &&
+        sale.price <= budget &&
+        sale.bedrooms >= minBedrooms
+      );
+      if (!matches.length) {
+        answer.textContent = `No sales match ${campus}, a maximum budget of ${money.format(budget)}, and at least ${minBedrooms} bedrooms.`;
+        return;
+      }
+
+      const distanceMedian = median(matches.map((sale) => sale.milesToCampus));
+      answer.textContent =
+        `${campus}: median distance to campus is ${milesFormat.format(distanceMedian)} miles, based on ${matches.length.toLocaleString("en-US")} sales with a sale price from $10,000 to ${money.format(budget)} and at least ${minBedrooms} bedrooms.`;
+
+      const binCount = Math.floor(Math.max(...matches.map((sale) => sale.milesToCampus))) + 1;
+      const bins = Array(binCount).fill(0);
+      for (const sale of matches) bins[Math.floor(sale.milesToCampus)] += 1;
+
+      const width = 900;
+      const height = 400;
+      const left = 64;
+      const right = 24;
+      const top = 36;
+      const bottom = 72;
+      const plotWidth = width - left - right;
+      const plotHeight = height - top - bottom;
+      const peak = Math.max(...bins);
+      const yMax = Math.max(1, Math.ceil(peak / 4) * 4);
+      const x = (distance) => left + (distance / binCount) * plotWidth;
+      const y = (count) => top + plotHeight - (count / yMax) * plotHeight;
+      const svg = svgElement("svg", {
+        class: "chart-svg",
+        viewBox: `0 0 ${width} ${height}`,
+        role: "img",
+        "aria-label": `Miles-to-campus histogram for ${campus}; median ${milesFormat.format(distanceMedian)} miles among ${matches.length} sales`
+      });
+
+      for (let tick = 0; tick <= 4; tick += 1) {
+        const count = (yMax / 4) * tick;
+        const yPosition = y(count);
+        svg.append(svgElement("line", {
+          x1: left,
+          y1: yPosition,
+          x2: width - right,
+          y2: yPosition,
+          class: "scatter-grid"
+        }));
+        const label = svgElement("text", {
+          x: left - 10,
+          y: yPosition + 4,
+          "text-anchor": "end",
+          class: "scatter-axis"
+        });
+        label.textContent = Math.round(count).toLocaleString("en-US");
+        svg.append(label);
+      }
+
+      bins.forEach((count, index) => {
+        const binWidth = plotWidth / binCount;
+        const bar = svgElement("rect", {
+          x: x(index) + 2,
+          y: y(count),
+          width: Math.max(0, binWidth - 4),
+          height: Math.max(0, top + plotHeight - y(count)),
+          class: "distance-bar",
+          "aria-label": `${index} to ${index + 1} miles: ${count.toLocaleString("en-US")} sales`
+        });
+        const tooltip = svgElement("title");
+        tooltip.textContent = `${index}–${index + 1} miles: ${count.toLocaleString("en-US")} sales`;
+        bar.append(tooltip);
+        svg.append(bar);
+        if (count > 0) {
+          const countLabel = svgElement("text", {
+            x: x(index) + binWidth / 2,
+            y: y(count) - 7,
+            "text-anchor": "middle",
+            class: "monthly-value"
+          });
+          countLabel.textContent = count.toLocaleString("en-US");
+          svg.append(countLabel);
+        }
+      });
+
+      const medianX = x(distanceMedian);
+      const medianLine = svgElement("line", {
+        x1: medianX,
+        y1: top,
+        x2: medianX,
+        y2: top + plotHeight,
+        class: "distance-median",
+        tabindex: 0,
+        "aria-label": `Median distance ${milesFormat.format(distanceMedian)} miles`
+      });
+      const medianTooltip = svgElement("title");
+      medianTooltip.textContent = `Median: ${milesFormat.format(distanceMedian)} miles`;
+      medianLine.append(medianTooltip);
+      svg.append(medianLine);
+
+      for (let distance = 0; distance <= binCount; distance += 1) {
+        const label = svgElement("text", {
+          x: x(distance),
+          y: height - bottom + 22,
+          "text-anchor": "middle",
+          class: "scatter-axis"
+        });
+        label.textContent = String(distance);
+        svg.append(label);
+      }
+      const xAxisLabel = svgElement("text", {
+        x: left + plotWidth / 2,
+        y: height - 8,
+        "text-anchor": "middle",
+        class: "scatter-axis"
+      });
+      xAxisLabel.textContent = "Miles to campus";
+      const yAxisLabel = svgElement("text", {
+        x: 17,
+        y: top + plotHeight / 2,
+        transform: `rotate(-90 17 ${top + plotHeight / 2})`,
+        "text-anchor": "middle",
+        class: "scatter-axis"
+      });
+      yAxisLabel.textContent = "Sales";
+      svg.append(xAxisLabel, yAxisLabel);
+      chart.replaceChildren(svg);
     }
 
     function render() {
@@ -1182,6 +1359,40 @@
           q9Year.addEventListener("change", updateQ9);
           q9Year.value = initialYear;
           updateQ9();
+
+          const q10Campus = document.querySelector("#q10-campus");
+          const q10Budget = document.querySelector("#q10-budget");
+          const q10MinBedrooms = document.querySelector("#q10-min-bedrooms");
+          const q10Campuses = [...new Set(sales.map((sale) => sale.campus))].sort((a, b) => a.localeCompare(b));
+          const defaultCampusCounts = new Map(q10Campuses.map((campus) => [campus, 0]));
+          for (const sale of sales) {
+            if (
+              sale.price >= 10000 &&
+              sale.price <= Number(q10Budget.value) &&
+              sale.bedrooms >= Number(q10MinBedrooms.value)
+            ) {
+              defaultCampusCounts.set(sale.campus, defaultCampusCounts.get(sale.campus) + 1);
+            }
+          }
+          const defaultCampus = [...defaultCampusCounts]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+          q10Campus.replaceChildren(...q10Campuses.map((campus) => {
+            const option = document.createElement("option");
+            option.value = campus;
+            option.textContent = campus;
+            option.selected = campus === defaultCampus;
+            return option;
+          }));
+          const updateQ10 = () => renderCampusBudgetDistance(
+            sales,
+            q10Campus.value,
+            q10Budget.value === "" ? NaN : Number(q10Budget.value),
+            q10MinBedrooms.value === "" ? NaN : Number(q10MinBedrooms.value)
+          );
+          q10Campus.addEventListener("change", updateQ10);
+          q10Budget.addEventListener("input", updateQ10);
+          q10MinBedrooms.addEventListener("input", updateQ10);
+          updateQ10();
         })
         .catch((error) => {
           const status = document.querySelector("#status");
