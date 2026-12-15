@@ -83,6 +83,7 @@
     .bar.highest { background: var(--orange); }
     .bar.lowest { background: #607d8b; }
     .bar-value { min-width: 7.6rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    #q8-chart .bar-value { min-width: 11rem; font-size: 0.88rem; }
     .change-row {
       display: grid;
       grid-template-columns: minmax(13rem, 19rem) minmax(8rem, 1fr) 5.5rem;
@@ -529,7 +530,7 @@
             summary.city,
             summary.medianDays,
             maxDays,
-            `${daysFormat.format(summary.medianDays)} days`,
+            `${daysFormat.format(summary.medianDays)} days (${summary.count.toLocaleString("en-US")} sales)`,
             summary.medianDays === withSales[0].medianDays ? "lowest" : ""
           );
           row.children[1].setAttribute("aria-label", `${summary.city}: median ${daysFormat.format(summary.medianDays)} days from ${summary.count} sales`);
@@ -555,7 +556,7 @@
         dataLine.append(
           cityName,
           document.createTextNode(summary.count
-            ? `median ${daysFormat.format(summary.medianDays)} days; ${summary.count.toLocaleString("en-US")} sales with both dates`
+            ? `median ${daysFormat.format(summary.medianDays)} days; ${summary.count.toLocaleString("en-US")} sales used (both dates available)`
             : "no qualifying sales with both dates")
         );
         data.append(dataLine);
