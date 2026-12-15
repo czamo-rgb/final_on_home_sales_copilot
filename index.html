@@ -185,6 +185,19 @@
       <div id="q6-chart" class="chart" role="list" aria-label="Total annual property tax as a percent of total sale price by campus area"></div>
       <div id="q6-data" class="chart-data" role="list" aria-label="Annual tax totals, sale price totals and tax burdens by campus area"></div>
     </section>
+
+    <section aria-labelledby="q7-heading">
+      <p class="eyebrow">Q7</p>
+      <h2 id="q7-heading">Which city has the lowest median price for the selected bedroom count?</h2>
+      <label for="q7-bedrooms">Exact number of bedrooms:</label>
+      <select id="q7-bedrooms" aria-label="Select an exact number of bedrooms">
+        <option value="3" selected>3 bedrooms</option>
+      </select>
+      <p id="q7-answer" class="answer">Calculating city medians…</p>
+      <p class="chart-note">City median sale price and sale count for exactly the selected bedroom count, using valid sale prices from $10,000 to $5,000,000 inclusive. Cities without qualifying sales are shown with no median.</p>
+      <div id="q7-chart" class="chart" role="list" aria-label="Median sale price by city for the selected exact bedroom count"></div>
+      <div id="q7-data" class="chart-data" role="list" aria-label="Median price and qualifying sale count for every city"></div>
+    </section>
   </main>
 
   <footer>
@@ -259,12 +272,13 @@
       const stateIndex = headers.indexOf("state");
       const priceIndex = headers.indexOf("sale_price");
       const campusIndex = headers.indexOf("university");
+      const bedroomsIndex = headers.indexOf("beds");
       const saleDateIndex = headers.indexOf("sale_date");
       const listDateIndex = headers.indexOf("list_date");
       const contractDateIndex = headers.indexOf("contract_date");
       const taxIndex = headers.indexOf("tax_annual_amount");
-      if ([cityIndex, stateIndex, priceIndex, campusIndex, saleDateIndex, listDateIndex, contractDateIndex, taxIndex].some((index) => index < 0)) {
-        throw new Error("The CSV is missing a required city, state, sale_price, university, sale_date, list_date, contract_date, or tax_annual_amount column.");
+      if ([cityIndex, stateIndex, priceIndex, campusIndex, bedroomsIndex, saleDateIndex, listDateIndex, contractDateIndex, taxIndex].some((index) => index < 0)) {
+        throw new Error("The CSV is missing a required city, state, sale_price, university, beds, sale_date, list_date, contract_date, or tax_annual_amount column.");
       }
 
       return rows.slice(1).map((values, index) => {
@@ -278,9 +292,12 @@
         if (taxAnnualAmount !== null && !Number.isFinite(taxAnnualAmount)) {
           throw new Error(`CSV row ${index + 2} has an invalid tax_annual_amount.`);
         }
+        const bedrooms = Number(values[bedroomsIndex]);
+        if (!Number.isInteger(bedrooms)) throw new Error(`CSV row ${index + 2} has an invalid bedroom count.`);
         return {
           city: `${values[cityIndex]}, ${values[stateIndex]}`,
           price,
+          bedrooms,
           campus: values[campusIndex],
           saleDate: values[saleDateIndex],
           listDate: values[listDateIndex],
@@ -333,6 +350,89 @@
       line.append(track, valueLabel);
       row.append(cityLabel, line);
       return row;
+    }
+
+    function renderBedroomPriceChart(sales, allCities, selectedBedrooms) {
+      const cityPrices = new Map();
+      for (const city of allCities) cityPrices.set(city, []);
+      for (const sale of sales) {
+        if (
+          sale.bedrooms === selectedBedrooms &&
+          sale.price >= 10000 &&
+          sale.price <= 5000000
+        ) {
+          cityPrices.get(sale.city).push(sale.price);
+        }
+      }
+
+      const summaries = [...cityPrices].map(([city, prices]) => ({
+        city,
+        count: prices.length,
+        median: prices.length ? median(prices) : null
+      }));
+      const withSales = summaries
+        .filter((summary) => summary.count > 0)
+        .sort((a, b) => a.median - b.median || a.city.localeCompare(b.city));
+      const q7Chart = document.querySelector("#q7-chart");
+      const q7Data = document.querySelector("#q7-data");
+      q7Chart.replaceChildren();
+      q7Data.replaceChildren();
+
+      const lowestMedian = withSales[0]?.median;
+      const lowestCities = withSales.filter((summary) => summary.median === lowestMedian);
+      const bedroomCount = selectedBedrooms === 1 ? "1 bedroom" : `${selectedBedrooms} bedrooms`;
+      const allResults = summaries.map((summary) =>
+        summary.count
+          ? `${summary.city}: ${money.format(summary.median)}; ${summary.count.toLocaleString("en-US")} sales`
+          : `${summary.city}: no qualifying sales`
+      ).join("; ");
+      const answer = withSales.length
+        ? `For exactly ${bedroomCount}, the lowest median is ${lowestCities.map((summary) => summary.city).join(", ")} at ${money.format(lowestMedian)} (${lowestCities.map((summary) => `${summary.count.toLocaleString("en-US")} sales`).join("; ")}). Results for every city: ${allResults}.`
+        : `There are no valid-price sales for exactly ${bedroomCount} in any city.`;
+      document.querySelector("#q7-answer").textContent = answer;
+
+      const maxMedian = Math.max(0, ...withSales.map((summary) => summary.median));
+      for (const summary of summaries.sort((a, b) => {
+        if (a.median === null) return b.median === null ? a.city.localeCompare(b.city) : 1;
+        if (b.median === null) return -1;
+        return a.median - b.median || a.city.localeCompare(b.city);
+      })) {
+        if (summary.count) {
+          const row = chartRow(
+            summary.city,
+            summary.median,
+            maxMedian,
+            money.format(summary.median),
+            summary.median === lowestMedian ? "lowest" : ""
+          );
+          row.children[1].setAttribute("aria-label", `${summary.city}: median ${money.format(summary.median)} from ${summary.count} sales`);
+          q7Chart.append(row);
+        } else {
+          const row = document.createElement("div");
+          row.className = "chart-row";
+          row.setAttribute("role", "listitem");
+          const cityLabel = document.createElement("span");
+          cityLabel.className = "city";
+          cityLabel.textContent = summary.city;
+          const noSales = document.createElement("span");
+          noSales.className = "bar-value";
+          noSales.textContent = "0 sales; no median";
+          row.append(cityLabel, noSales);
+          q7Chart.append(row);
+        }
+
+        const dataLine = document.createElement("p");
+        dataLine.setAttribute("role", "listitem");
+        const cityName = document.createElement("strong");
+        cityName.textContent = `${summary.city}: `;
+        dataLine.append(
+          cityName,
+          document.createTextNode(summary.count
+            ? `median ${money.format(summary.median)}; ${summary.count.toLocaleString("en-US")} sales`
+            : "no qualifying sales; median unavailable")
+        );
+        q7Data.append(dataLine);
+      }
     }
 
     function render() {
@@ -743,6 +843,19 @@
 
           const status = document.querySelector("#status");
           status.textContent = `Analyzed ${sales.length.toLocaleString("en-US")} sales across ${allSummaries.length} cities.`;
+          const q7Select = document.querySelector("#q7-bedrooms");
+          const bedroomCounts = [...new Set(sales.map((sale) => sale.bedrooms))].sort((a, b) => a - b);
+          q7Select.replaceChildren(...bedroomCounts.map((bedrooms) => {
+            const option = document.createElement("option");
+            option.value = String(bedrooms);
+            option.textContent = bedrooms === 1 ? "1 bedroom" : `${bedrooms} bedrooms`;
+            option.selected = bedrooms === 3;
+            return option;
+          }));
+          q7Select.addEventListener("change", () => {
+            renderBedroomPriceChart(sales, [...allCities.keys()], Number(q7Select.value));
+          });
+          renderBedroomPriceChart(sales, [...allCities.keys()], Number(q7Select.value));
         })
         .catch((error) => {
           const status = document.querySelector("#status");
