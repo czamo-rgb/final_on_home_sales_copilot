@@ -124,7 +124,7 @@
   <header>
     <p class="eyebrow">College-town home sales</p>
     <h1>What homes sold for across college-town cities</h1>
-    <p>Four views of sale prices and city rankings, calculated from every row in the dataset in your browser.</p>
+    <p>Five views of sale prices, city rankings and days on market, calculated from the dataset in your browser.</p>
   </header>
 
   <main>
@@ -165,6 +165,15 @@
       <div id="q4-chart" class="chart" role="list" aria-label="Percent change in median sale price by campus area"></div>
       <div id="q4-data" class="chart-data" role="list" aria-label="2024 and 2025 median prices and percentage changes by campus area"></div>
     </section>
+
+    <section aria-labelledby="q5-heading">
+      <p class="eyebrow">Q5</p>
+      <h2 id="q5-heading">How many days did homes spend on the market by campus area?</h2>
+      <p id="q5-answer" class="answer">Calculating campus-area days-on-market medians…</p>
+      <p class="chart-note">Median days from listing to contract (contract_date minus list_date) for sales with both dates available. Missing dates are excluded, not counted as zero; no sale-price filter is applied.</p>
+      <div id="q5-chart" class="chart" role="list" aria-label="Median days on market by campus area"></div>
+      <div id="q5-data" class="chart-data" role="list" aria-label="Median days on market and paired-date count by campus area"></div>
+    </section>
   </main>
 
   <footer>
@@ -184,6 +193,9 @@
     const percentTwoDecimals = new Intl.NumberFormat("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
+    });
+    const daysFormat = new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 1
     });
 
     function parseCsv(text) {
@@ -233,8 +245,10 @@
       const priceIndex = headers.indexOf("sale_price");
       const campusIndex = headers.indexOf("university");
       const saleDateIndex = headers.indexOf("sale_date");
-      if ([cityIndex, stateIndex, priceIndex, campusIndex, saleDateIndex].some((index) => index < 0)) {
-        throw new Error("The CSV is missing a required city, state, sale_price, university, or sale_date column.");
+      const listDateIndex = headers.indexOf("list_date");
+      const contractDateIndex = headers.indexOf("contract_date");
+      if ([cityIndex, stateIndex, priceIndex, campusIndex, saleDateIndex, listDateIndex, contractDateIndex].some((index) => index < 0)) {
+        throw new Error("The CSV is missing a required city, state, sale_price, university, sale_date, list_date, or contract_date column.");
       }
 
       return rows.slice(1).map((values, index) => {
@@ -247,7 +261,9 @@
           city: `${values[cityIndex]}, ${values[stateIndex]}`,
           price,
           campus: values[campusIndex],
-          saleDate: values[saleDateIndex]
+          saleDate: values[saleDateIndex],
+          listDate: values[listDateIndex],
+          contractDate: values[contractDateIndex]
         };
       });
     }
@@ -308,6 +324,7 @@
           const allCities = new Map();
           const validCities = new Map();
           const campusYearPrices = new Map();
+          const campusDaysOnMarket = new Map();
 
           for (const sale of sales) {
             if (!allCities.has(sale.city)) allCities.set(sale.city, []);
@@ -321,6 +338,12 @@
               const key = `${sale.campus}\t${saleYear}`;
               if (!campusYearPrices.has(key)) campusYearPrices.set(key, []);
               campusYearPrices.get(key).push(sale.price);
+            }
+            if (sale.listDate && sale.contractDate) {
+              const days = (Date.parse(`${sale.contractDate}T00:00:00Z`) - Date.parse(`${sale.listDate}T00:00:00Z`)) / 86400000;
+              if (!Number.isInteger(days)) throw new Error(`Invalid list or contract date for ${sale.city}.`);
+              if (!campusDaysOnMarket.has(sale.campus)) campusDaysOnMarket.set(sale.campus, []);
+              campusDaysOnMarket.get(sale.campus).push(days);
             }
           }
 
@@ -613,6 +636,37 @@
               document.createTextNode(`2024 median ${money.format(summary.median2024)}; 2025 median ${money.format(summary.median2025)}; change ${summary.change > 0 ? "+" : ""}${percentTwoDecimals.format(summary.change)}%`)
             );
             document.querySelector("#q4-data").append(dataLine);
+          }
+
+          const q5Summaries = [...campusDaysOnMarket].map(([campus, dayValues]) => ({
+            campus,
+            medianDays: median(dayValues),
+            pairedDates: dayValues.length
+          })).sort((a, b) => b.medianDays - a.medianDays || a.campus.localeCompare(b.campus));
+          if (q5Summaries.length === 0) throw new Error("No sales have both listing and contract dates.");
+          const slowestMedian = q5Summaries[0].medianDays;
+          const fastestMedian = q5Summaries[q5Summaries.length - 1].medianDays;
+          const slowestCampuses = q5Summaries.filter((summary) => summary.medianDays === slowestMedian);
+          const fastestCampuses = q5Summaries.filter((summary) => summary.medianDays === fastestMedian);
+          const q5CampusValues = q5Summaries
+            .map((summary) => `${summary.campus}: ${daysFormat.format(summary.medianDays)} days`)
+            .join("; ");
+          document.querySelector("#q5-answer").textContent =
+            `Slowest: ${slowestCampuses.map((summary) => summary.campus).join(", ")} at ${daysFormat.format(slowestMedian)} days. Fastest: ${fastestCampuses.map((summary) => summary.campus).join(", ")} at ${daysFormat.format(fastestMedian)} days. Campus-area medians: ${q5CampusValues}. Based on ${sales.filter((sale) => sale.listDate && sale.contractDate).length.toLocaleString("en-US")} sales with both dates; no sale-price rule was applied.`;
+
+          const q5Chart = document.querySelector("#q5-chart");
+          const q5Max = Math.max(...q5Summaries.map((summary) => summary.medianDays));
+          for (const summary of q5Summaries) {
+            q5Chart.append(chartRow(summary.campus, summary.medianDays, q5Max, `${daysFormat.format(summary.medianDays)} days`));
+            const dataLine = document.createElement("p");
+            dataLine.setAttribute("role", "listitem");
+            const campusName = document.createElement("strong");
+            campusName.textContent = `${summary.campus}: `;
+            dataLine.append(
+              campusName,
+              document.createTextNode(`median ${daysFormat.format(summary.medianDays)} days; ${summary.pairedDates.toLocaleString("en-US")} sales with both dates`)
+            );
+            document.querySelector("#q5-data").append(dataLine);
           }
 
           const status = document.querySelector("#status");
