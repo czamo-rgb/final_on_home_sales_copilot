@@ -103,6 +103,23 @@
       gap: 0.8rem;
       margin: 1.5rem 0;
     }
+    .chart-title { margin: 1.5rem 0 0.2rem; color: var(--ink); font-size: 1.05rem; letter-spacing: -0.01em; }
+    .chart-axis-label { margin: 0; color: var(--ink-muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.035em; }
+    .chart-tooltip {
+      position: fixed;
+      z-index: 20;
+      max-width: min(22rem, calc(100vw - 2rem));
+      padding: 0.55rem 0.75rem;
+      border: 1px solid #ffffff24;
+      border-radius: 0.5rem;
+      color: #fff;
+      background: #193d3b;
+      box-shadow: 0 0.4rem 1rem #12272335;
+      font-size: 0.82rem;
+      line-height: 1.4;
+      pointer-events: none;
+    }
+    .chart-tooltip[hidden] { display: none; }
 
     .chart-row {
       display: grid;
@@ -127,21 +144,22 @@
     }
     .change-track { position: relative; height: 1rem; background: linear-gradient(to right, transparent calc(50% - 1px), var(--ink-muted) calc(50% - 1px), var(--ink-muted) calc(50% + 1px), transparent calc(50% + 1px)); }
     .change-bar { position: absolute; top: 0; height: 100%; border-radius: 2px; background: var(--blue); }
-    .change-bar.negative { background: var(--orange); }
+    .change-bar.negative { background: var(--ink-muted); }
+    .change-bar.highlight { background: var(--orange); }
     .change-value { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
     .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
     .scatter-grid { stroke: var(--grid); stroke-width: 1; }
     .scatter-axis { fill: var(--ink-muted); font-family: "DM Sans", sans-serif; font-size: 12px; }
     .monthly-line { fill: none; stroke: var(--teal); stroke-width: 3; }
-    .monthly-point { fill: var(--orange); stroke: #fff; stroke-width: 2; }
+    .monthly-point { fill: var(--orange); stroke: var(--surface); stroke-width: 2; }
     .monthly-value { fill: var(--ink); font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 700; }
     .distance-bar { fill: var(--teal); }
     .distance-median { stroke: var(--orange); stroke-width: 3; stroke-dasharray: 6 4; }
-    .scatter-point { fill: var(--blue); stroke: #fff; stroke-width: 2; }
+    .scatter-point { fill: var(--blue); stroke: var(--surface); stroke-width: 2; }
     .scatter-point.highlight { fill: var(--orange); }
     .slope-line { stroke: #7b99a5; stroke-width: 2; }
     .slope-line.changed { stroke: var(--orange); stroke-width: 3; }
-    .slope-dot { fill: var(--blue); stroke: #fff; stroke-width: 2; }
+    .slope-dot { fill: var(--blue); stroke: var(--surface); stroke-width: 2; }
     .slope-dot.changed { fill: var(--orange); }
     .chart-data {
       display: grid;
@@ -177,7 +195,6 @@
 <body>
   <header>
     <p class="eyebrow">College-town home sales</p>
-    <h1>What homes sold for across college-town cities</h1>
     <p>Ten views of sale prices, city rankings, days on market, property taxes and campus distance, calculated from the dataset in your browser.</p>
   </header>
 
@@ -189,6 +206,8 @@
       <h2 id="q1-heading">Which city has the highest median sale price?</h2>
       <p id="q1-answer" class="answer">Calculating city medians…</p>
       <p class="chart-note">Median sale price by city, using only valid prices from $10,000 to $5,000,000 inclusive. Bar lengths share one scale.</p>
+      <h3 class="chart-title">Median sale price by city</h3>
+      <p class="chart-axis-label">Horizontal scale · Median sale price (USD)</p>
       <div id="q1-chart" class="chart" role="list" aria-label="Median sale price in every city"></div>
     </section>
 
@@ -198,6 +217,8 @@
       <p id="q2-answer" class="answer">Calculating means and medians…</p>
       <p id="q2-explanation"></p>
       <p class="chart-note">Scatter plot of each city's mean (vertical axis) against its median (horizontal axis), using all rows.</p>
+      <h3 class="chart-title">City mean versus median sale price</h3>
+      <p class="chart-axis-label">Horizontal axis · Median sale price (USD) &nbsp;|&nbsp; Vertical axis · Mean sale price (USD)</p>
       <div id="q2-chart" class="chart" aria-label="Mean versus median sale price for every city"></div>
       <div id="q2-data" class="chart-data" role="list" aria-label="Mean, median, and gap for every city"></div>
     </section>
@@ -207,6 +228,8 @@
       <h2 id="q3-heading">How do city mean-price ranks change with valid prices only?</h2>
       <p id="q3-answer" class="answer">Calculating city rankings…</p>
       <p class="chart-note">Slope chart comparing mean sale-price ranks across all rows and valid prices ($10,000–$5,000,000 inclusive). Rank 1 is the highest mean.</p>
+      <h3 class="chart-title">Mean-price ranking by price rule</h3>
+      <p class="chart-axis-label">Vertical position · Rank (1 is highest) &nbsp;|&nbsp; Columns · All rows and valid prices</p>
       <div id="q3-chart" class="chart" aria-label="City mean-price ranks with all rows versus valid prices only"></div>
       <div id="q3-data" class="chart-data" role="list" aria-label="Exact city ranks under both price rules"></div>
     </section>
@@ -216,6 +239,8 @@
       <h2 id="q4-heading">How did median sale prices change by campus area from 2024 to 2025?</h2>
       <p id="q4-answer" class="answer">Calculating campus-area medians…</p>
       <p class="chart-note">Percent change in median sale price by campus area, using sales from the year they closed and valid prices from $10,000 to $5,000,000 inclusive. The center line is 0%.</p>
+      <h3 class="chart-title">Change in median sale price, 2024 to 2025</h3>
+      <p class="chart-axis-label">Horizontal scale · Percent change (center line = 0%)</p>
       <div id="q4-chart" class="chart" role="list" aria-label="Percent change in median sale price by campus area"></div>
       <div id="q4-data" class="chart-data" role="list" aria-label="2024 and 2025 median prices and percentage changes by campus area"></div>
     </section>
@@ -225,6 +250,8 @@
       <h2 id="q5-heading">How many days did homes spend on the market by campus area?</h2>
       <p id="q5-answer" class="answer">Calculating campus-area days-on-market medians…</p>
       <p class="chart-note">Median days from listing to contract (contract_date minus list_date) for sales with both dates available. Missing dates are excluded, not counted as zero; no sale-price filter is applied.</p>
+      <h3 class="chart-title">Median time from listing to contract</h3>
+      <p class="chart-axis-label">Horizontal scale · Median days on market</p>
       <div id="q5-chart" class="chart" role="list" aria-label="Median days on market by campus area"></div>
       <div id="q5-data" class="chart-data" role="list" aria-label="Median days on market and paired-date count by campus area"></div>
     </section>
@@ -234,6 +261,8 @@
       <h2 id="q6-heading">How does annual property tax compare with sale price by campus area?</h2>
       <p id="q6-answer" class="answer">Calculating campus-area tax burdens…</p>
       <p class="chart-note">For each campus area, sum annual tax and sale price after keeping only prices from $10,000 to $5,000,000 inclusive and taxes greater than $0 but less than 10% of that row's sale price. Tax burden = total annual tax ÷ total sale price.</p>
+      <h3 class="chart-title">Aggregate annual tax burden by campus area</h3>
+      <p class="chart-axis-label">Horizontal scale · Annual tax total ÷ sale-price total (%)</p>
       <div id="q6-chart" class="chart" role="list" aria-label="Total annual property tax as a percent of total sale price by campus area"></div>
       <div id="q6-data" class="chart-data" role="list" aria-label="Annual tax totals, sale price totals and tax burdens by campus area"></div>
     </section>
@@ -247,6 +276,8 @@
       </select>
       <p id="q7-answer" class="answer">Calculating city medians…</p>
       <p class="chart-note">City median sale price and sale count for exactly the selected bedroom count, using valid sale prices from $10,000 to $5,000,000 inclusive. Cities without qualifying sales are shown with no median.</p>
+      <h3 id="q7-chart-title" class="chart-title">Median sale price for selected bedroom count</h3>
+      <p class="chart-axis-label">Horizontal scale · Median sale price (USD)</p>
       <div id="q7-chart" class="chart" role="list" aria-label="Median sale price by city for the selected exact bedroom count"></div>
       <div id="q7-data" class="chart-data" role="list" aria-label="Median price and qualifying sale count for every city"></div>
     </section>
@@ -264,6 +295,8 @@
       </div>
       <p id="q8-answer" class="answer">Calculating city days-on-market medians…</p>
       <p class="chart-note">Median days from listing to contract (contract_date minus list_date) for sales in the selected price range, inclusive. Price limits must stay within the valid-price range of $10,000–$5,000,000. Rows missing either date are excluded.</p>
+      <h3 id="q8-chart-title" class="chart-title">Median days on market for selected price range</h3>
+      <p class="chart-axis-label">Horizontal scale · Median days on market</p>
       <div id="q8-chart" class="chart" role="list" aria-label="Median days on market by city for the selected sale-price range"></div>
       <div id="q8-data" class="chart-data" role="list" aria-label="Median days on market and paired-date count by city"></div>
     </section>
@@ -285,6 +318,8 @@
       </div>
       <p id="q9-answer" class="answer">Calculating monthly sale counts…</p>
       <p class="chart-note">Number of sales by closing month for the selected city and year. All rows with a recorded sale_date are included, with no price filter.</p>
+      <h3 class="chart-title">Sales recorded each month</h3>
+      <p class="chart-axis-label">Horizontal axis · Month &nbsp;|&nbsp; Vertical axis · Number of sales</p>
       <div id="q9-chart" class="chart" aria-label="Monthly sale counts for the selected city and year"></div>
       <div id="q9-data" class="chart-data" role="list" aria-label="Sale counts for January through December"></div>
     </section>
@@ -307,6 +342,8 @@
       </div>
       <p id="q10-answer" class="answer">Calculating campus distance…</p>
       <p class="chart-note">Uses sales in the selected campus area with at least the selected bedroom count and sale prices from $10,000 up to the maximum budget, inclusive. The histogram uses 1-mile bins; the dashed line marks the median miles_to_campus.</p>
+      <h3 class="chart-title">Miles to campus among matching sales</h3>
+      <p class="chart-axis-label">Horizontal axis · Miles to campus (1-mile bins) &nbsp;|&nbsp; Vertical axis · Number of sales</p>
       <div id="q10-chart" class="chart" aria-label="Distribution of miles to campus for sales meeting the selected filters"></div>
     </section>
 
@@ -337,6 +374,7 @@
       </article>
     </section>
   </main>
+  <div id="chart-tooltip" class="chart-tooltip" role="tooltip" hidden></div>
 
   <footer>
     <p class="source">Data: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.</p>
@@ -512,6 +550,34 @@
       return row;
     }
 
+    function installChartTooltips() {
+      const tooltip = document.querySelector("#chart-tooltip");
+      const main = document.querySelector("main");
+      const show = (target, x, y) => {
+        const mark = target.closest("[data-tooltip]");
+        if (!mark) return;
+        tooltip.textContent = mark.dataset.tooltip;
+        tooltip.hidden = false;
+        const margin = 12;
+        const rect = tooltip.getBoundingClientRect();
+        tooltip.style.left = `${Math.max(margin, Math.min(x + 14, window.innerWidth - rect.width - margin))}px`;
+        tooltip.style.top = `${Math.max(margin, Math.min(y + 14, window.innerHeight - rect.height - margin))}px`;
+      };
+      main.addEventListener("pointerover", (event) => show(event.target, event.clientX, event.clientY));
+      main.addEventListener("pointermove", (event) => show(event.target, event.clientX, event.clientY));
+      main.addEventListener("pointerout", (event) => {
+        if (!event.relatedTarget?.closest?.("[data-tooltip]")) tooltip.hidden = true;
+      });
+      main.addEventListener("focusin", (event) => {
+        const mark = event.target.closest("[data-tooltip]");
+        if (mark) {
+          const rect = mark.getBoundingClientRect();
+          show(mark, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        }
+      });
+      main.addEventListener("focusout", () => { tooltip.hidden = true; });
+    }
+
     function renderBedroomPriceChart(sales, allCities, selectedBedrooms) {
       const cityPrices = new Map();
       for (const city of allCities) cityPrices.set(city, []);
@@ -550,6 +616,7 @@
         ? `For exactly ${bedroomCount}, the lowest median is ${lowestCities.map((summary) => summary.city).join(", ")} at ${money.format(lowestMedian)} (${lowestCities.map((summary) => `${summary.count.toLocaleString("en-US")} sales`).join("; ")}). Results for every city: ${allResults}.`
         : `There are no valid-price sales for exactly ${bedroomCount} in any city.`;
       document.querySelector("#q7-answer").textContent = answer;
+      document.querySelector("#q7-chart-title").textContent = `Median sale price for exactly ${bedroomCount}`;
 
       const maxMedian = Math.max(0, ...withSales.map((summary) => summary.median));
       for (const summary of summaries.sort((a, b) => {
@@ -563,7 +630,7 @@
             summary.median,
             maxMedian,
             money.format(summary.median),
-            summary.median === lowestMedian ? "lowest" : ""
+            summary.median === lowestMedian ? "highest" : ""
           );
           row.children[1].setAttribute("aria-label", `${summary.city}: median ${money.format(summary.median)} from ${summary.count} sales`);
           q7Chart.append(row);
@@ -599,6 +666,8 @@
       const answer = document.querySelector("#q8-answer");
       const chart = document.querySelector("#q8-chart");
       const data = document.querySelector("#q8-data");
+      document.querySelector("#q8-chart-title").textContent =
+        `Median days on market · $${minPrice.toLocaleString("en-US")}–$${maxPrice.toLocaleString("en-US")}`;
       chart.replaceChildren();
       data.replaceChildren();
 
@@ -658,7 +727,7 @@
             summary.medianDays,
             maxDays,
             `${daysFormat.format(summary.medianDays)} days (${summary.count.toLocaleString("en-US")} sales)`,
-            summary.medianDays === withSales[0].medianDays ? "lowest" : ""
+            summary.medianDays === withSales[0].medianDays ? "highest" : ""
           );
           row.children[1].setAttribute("aria-label", `${summary.city}: median ${daysFormat.format(summary.medianDays)} days from ${summary.count} sales`);
           chart.append(row);
@@ -754,9 +823,7 @@
           tabindex: 0,
           "aria-label": `${months[index]}: ${count.toLocaleString("en-US")} sales`
         });
-        const tooltip = svgElement("title");
-        tooltip.textContent = `${months[index]}: ${count.toLocaleString("en-US")} sales`;
-        point.append(tooltip);
+        point.dataset.tooltip = `${months[index]} · ${count.toLocaleString("en-US")} sales`;
         svg.append(point);
 
         const valueLabel = svgElement("text", {
@@ -883,9 +950,7 @@
           class: "distance-bar",
           "aria-label": `${index} to ${index + 1} miles: ${count.toLocaleString("en-US")} sales`
         });
-        const tooltip = svgElement("title");
-        tooltip.textContent = `${index}–${index + 1} miles: ${count.toLocaleString("en-US")} sales`;
-        bar.append(tooltip);
+        bar.dataset.tooltip = `${index}–${index + 1} miles · ${count.toLocaleString("en-US")} sales`;
         svg.append(bar);
         if (count > 0) {
           const countLabel = svgElement("text", {
@@ -909,9 +974,7 @@
         tabindex: 0,
         "aria-label": `Median distance ${milesFormat.format(distanceMedian)} miles`
       });
-      const medianTooltip = svgElement("title");
-      medianTooltip.textContent = `Median: ${milesFormat.format(distanceMedian)} miles`;
-      medianLine.append(medianTooltip);
+      medianLine.dataset.tooltip = `Median distance · ${milesFormat.format(distanceMedian)} miles`;
       svg.append(medianLine);
 
       for (let distance = 0; distance <= binCount; distance += 1) {
@@ -944,6 +1007,7 @@
     }
 
     function render() {
+      installChartTooltips();
       fetch("data/college_town_home_sales.csv")
         .then((response) => {
           if (!response.ok) throw new Error(`Could not load the sales data (HTTP ${response.status}).`);
@@ -1034,7 +1098,13 @@
           const q1Max = Math.max(...validSummaries.map((summary) => summary.median));
           const q1Chart = document.querySelector("#q1-chart");
           for (const summary of validSummaries) {
-            q1Chart.append(chartRow(summary.city, summary.median, q1Max, money.format(summary.median)));
+            q1Chart.append(chartRow(
+              summary.city,
+              summary.median,
+              q1Max,
+              money.format(summary.median),
+              summary === q1Winner ? "highest" : ""
+            ));
           }
 
           const q2Winner = allSummaries[0];
@@ -1114,9 +1184,7 @@
               tabindex: 0,
               "aria-label": `${summary.city}: mean ${money.format(summary.mean)}, median ${money.format(summary.median)}, ${percent.format(summary.gap)} percent above median`
             });
-            const tooltip = svgElement("title");
-            tooltip.textContent = `${summary.city}: mean ${money.format(summary.mean)}, median ${money.format(summary.median)}, ${percent.format(summary.gap)}% above median`;
-            point.append(tooltip);
+            point.dataset.tooltip = `${summary.city} · Mean ${money.format(summary.mean)} · Median ${money.format(summary.median)} · ${percent.format(summary.gap)}% above median`;
             scatter.append(point);
             const dataLine = document.createElement("p");
             dataLine.setAttribute("role", "listitem");
@@ -1189,9 +1257,7 @@
               tabindex: 0,
               "aria-label": `${summary.city}: rank ${summary.allRank} with all rows, rank ${summary.validRank} with valid prices, ${changeLabel}`
             });
-            const tooltip = svgElement("title");
-            tooltip.textContent = `${summary.city}: all rows ${summary.allRank}; valid prices ${summary.validRank}; ${changeLabel}`;
-            line.append(tooltip);
+            line.dataset.tooltip = `${summary.city} · All rows #${summary.allRank} · Valid prices #${summary.validRank} · ${changeLabel}`;
             slope.append(
               line,
               svgElement("circle", { cx: slopeLeft, cy: rankY(summary.allRank), r: 5, class: changed ? "slope-dot changed" : "slope-dot" }),
@@ -1269,8 +1335,13 @@
             const track = document.createElement("div");
             track.className = "change-track";
             track.setAttribute("aria-label", `${percentTwoDecimals.format(summary.change)} percent change`);
+            track.dataset.tooltip = `${summary.campus} · ${summary.change > 0 ? "+" : ""}${percentTwoDecimals.format(summary.change)}%`;
             const bar = document.createElement("div");
-            bar.className = summary.change < 0 ? "change-bar negative" : "change-bar";
+            bar.className = [
+              "change-bar",
+              summary.change < 0 ? "negative" : "",
+              summary === largestIncrease ? "highlight" : ""
+            ].filter(Boolean).join(" ");
             const width = Math.abs(summary.change) / maxChange * 50;
             bar.style.width = `${width}%`;
             bar.style.left = summary.change < 0 ? `${50 - width}%` : "50%";
@@ -1311,7 +1382,15 @@
           const q5Chart = document.querySelector("#q5-chart");
           const q5Max = Math.max(...q5Summaries.map((summary) => summary.medianDays));
           for (const summary of q5Summaries) {
-            q5Chart.append(chartRow(summary.campus, summary.medianDays, q5Max, `${daysFormat.format(summary.medianDays)} days`));
+            const isSlowest = summary.medianDays === slowestMedian;
+            const isFastest = summary.medianDays === fastestMedian;
+            q5Chart.append(chartRow(
+              summary.campus,
+              summary.medianDays,
+              q5Max,
+              `${daysFormat.format(summary.medianDays)} days`,
+              isSlowest ? "highest" : isFastest ? "lowest" : ""
+            ));
             const dataLine = document.createElement("p");
             dataLine.setAttribute("role", "listitem");
             const campusName = document.createElement("strong");
