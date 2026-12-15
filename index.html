@@ -77,6 +77,8 @@
     .bar-line { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
     .bar-track { flex: 1; min-width: 2rem; height: 0.85rem; overflow: hidden; border-radius: 1rem; background: #edf2f4; }
     .bar { height: 100%; min-width: 2px; border-radius: inherit; background: var(--blue); }
+    .bar.highest { background: var(--orange); }
+    .bar.lowest { background: #607d8b; }
     .bar-value { min-width: 7.6rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     .change-row {
       display: grid;
@@ -124,7 +126,7 @@
   <header>
     <p class="eyebrow">College-town home sales</p>
     <h1>What homes sold for across college-town cities</h1>
-    <p>Five views of sale prices, city rankings and days on market, calculated from the dataset in your browser.</p>
+    <p>Six views of sale prices, city rankings, days on market and property taxes, calculated from the dataset in your browser.</p>
   </header>
 
   <main>
@@ -174,6 +176,15 @@
       <div id="q5-chart" class="chart" role="list" aria-label="Median days on market by campus area"></div>
       <div id="q5-data" class="chart-data" role="list" aria-label="Median days on market and paired-date count by campus area"></div>
     </section>
+
+    <section aria-labelledby="q6-heading">
+      <p class="eyebrow">Q6</p>
+      <h2 id="q6-heading">How does annual property tax compare with sale price by campus area?</h2>
+      <p id="q6-answer" class="answer">Calculating campus-area tax burdens…</p>
+      <p class="chart-note">For each campus area, sum annual tax and sale price after keeping only prices from $10,000 to $5,000,000 inclusive and taxes greater than $0 but less than 10% of that row's sale price. Tax burden = total annual tax ÷ total sale price.</p>
+      <div id="q6-chart" class="chart" role="list" aria-label="Total annual property tax as a percent of total sale price by campus area"></div>
+      <div id="q6-data" class="chart-data" role="list" aria-label="Annual tax totals, sale price totals and tax burdens by campus area"></div>
+    </section>
   </main>
 
   <footer>
@@ -196,6 +207,10 @@
     });
     const daysFormat = new Intl.NumberFormat("en-US", {
       maximumFractionDigits: 1
+    });
+    const taxRateFormat = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4
     });
 
     function parseCsv(text) {
@@ -247,8 +262,9 @@
       const saleDateIndex = headers.indexOf("sale_date");
       const listDateIndex = headers.indexOf("list_date");
       const contractDateIndex = headers.indexOf("contract_date");
-      if ([cityIndex, stateIndex, priceIndex, campusIndex, saleDateIndex, listDateIndex, contractDateIndex].some((index) => index < 0)) {
-        throw new Error("The CSV is missing a required city, state, sale_price, university, sale_date, list_date, or contract_date column.");
+      const taxIndex = headers.indexOf("tax_annual_amount");
+      if ([cityIndex, stateIndex, priceIndex, campusIndex, saleDateIndex, listDateIndex, contractDateIndex, taxIndex].some((index) => index < 0)) {
+        throw new Error("The CSV is missing a required city, state, sale_price, university, sale_date, list_date, contract_date, or tax_annual_amount column.");
       }
 
       return rows.slice(1).map((values, index) => {
@@ -257,13 +273,19 @@
         }
         const price = Number(values[priceIndex]);
         if (!Number.isFinite(price)) throw new Error(`CSV row ${index + 2} has an invalid sale_price.`);
+        const taxText = values[taxIndex].trim();
+        const taxAnnualAmount = taxText === "" ? null : Number(taxText);
+        if (taxAnnualAmount !== null && !Number.isFinite(taxAnnualAmount)) {
+          throw new Error(`CSV row ${index + 2} has an invalid tax_annual_amount.`);
+        }
         return {
           city: `${values[cityIndex]}, ${values[stateIndex]}`,
           price,
           campus: values[campusIndex],
           saleDate: values[saleDateIndex],
           listDate: values[listDateIndex],
-          contractDate: values[contractDateIndex]
+          contractDate: values[contractDateIndex],
+          taxAnnualAmount
         };
       });
     }
@@ -325,6 +347,7 @@
           const validCities = new Map();
           const campusYearPrices = new Map();
           const campusDaysOnMarket = new Map();
+          const campusTaxTotals = new Map();
 
           for (const sale of sales) {
             if (!allCities.has(sale.city)) allCities.set(sale.city, []);
@@ -344,6 +367,21 @@
               if (!Number.isInteger(days)) throw new Error(`Invalid list or contract date for ${sale.city}.`);
               if (!campusDaysOnMarket.has(sale.campus)) campusDaysOnMarket.set(sale.campus, []);
               campusDaysOnMarket.get(sale.campus).push(days);
+            }
+            if (
+              sale.price >= 10000 &&
+              sale.price <= 5000000 &&
+              sale.taxAnnualAmount !== null &&
+              sale.taxAnnualAmount > 0 &&
+              sale.taxAnnualAmount < sale.price * 0.1
+            ) {
+              if (!campusTaxTotals.has(sale.campus)) {
+                campusTaxTotals.set(sale.campus, { taxTotal: 0, saleTotal: 0, rows: 0 });
+              }
+              const totals = campusTaxTotals.get(sale.campus);
+              totals.taxTotal += sale.taxAnnualAmount;
+              totals.saleTotal += sale.price;
+              totals.rows += 1;
             }
           }
 
@@ -667,6 +705,40 @@
               document.createTextNode(`median ${daysFormat.format(summary.medianDays)} days; ${summary.pairedDates.toLocaleString("en-US")} sales with both dates`)
             );
             document.querySelector("#q5-data").append(dataLine);
+          }
+
+          const q6Summaries = [...campusTaxTotals].map(([campus, totals]) => ({
+            campus,
+            ...totals,
+            rate: (totals.taxTotal / totals.saleTotal) * 100
+          })).sort((a, b) => b.rate - a.rate || a.campus.localeCompare(b.campus));
+          if (q6Summaries.length === 0) throw new Error("No campus areas have rows matching the Q6 price and tax rules.");
+          const highestBurden = q6Summaries[0];
+          const lowestBurden = q6Summaries[q6Summaries.length - 1];
+          const campusRates = q6Summaries.map((summary) =>
+            `${summary.campus}: ${taxRateFormat.format(summary.rate)}%`
+          ).join("; ");
+          document.querySelector("#q6-answer").textContent =
+            `Highest tax burden: ${highestBurden.campus} at ${taxRateFormat.format(highestBurden.rate)}% (${money.format(highestBurden.taxTotal)} total annual tax ÷ ${money.format(highestBurden.saleTotal)} total sale price). Lowest: ${lowestBurden.campus} at ${taxRateFormat.format(lowestBurden.rate)}% (${money.format(lowestBurden.taxTotal)} ÷ ${money.format(lowestBurden.saleTotal)}). Tax burdens by campus area: ${campusRates}. ${q6Summaries.reduce((sum, summary) => sum + summary.rows, 0).toLocaleString("en-US")} rows met the filters.`;
+
+          const q6Chart = document.querySelector("#q6-chart");
+          const q6MaxRate = highestBurden.rate;
+          for (const summary of q6Summaries) {
+            const barClass = summary === highestBurden
+              ? "highest"
+              : summary === lowestBurden
+                ? "lowest"
+                : "";
+            q6Chart.append(chartRow(summary.campus, summary.rate, q6MaxRate, `${taxRateFormat.format(summary.rate)}%`, barClass));
+            const dataLine = document.createElement("p");
+            dataLine.setAttribute("role", "listitem");
+            const campusName = document.createElement("strong");
+            campusName.textContent = `${summary.campus}: `;
+            dataLine.append(
+              campusName,
+              document.createTextNode(`${money.format(summary.taxTotal)} annual tax ÷ ${money.format(summary.saleTotal)} sale price = ${taxRateFormat.format(summary.rate)}%; ${summary.rows.toLocaleString("en-US")} rows`)
+            );
+            document.querySelector("#q6-data").append(dataLine);
           }
 
           const status = document.querySelector("#status");
