@@ -78,6 +78,16 @@
     .bar-track { flex: 1; min-width: 2rem; height: 0.85rem; overflow: hidden; border-radius: 1rem; background: #edf2f4; }
     .bar { height: 100%; min-width: 2px; border-radius: inherit; background: var(--blue); }
     .bar-value { min-width: 7.6rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    .change-row {
+      display: grid;
+      grid-template-columns: minmax(13rem, 19rem) minmax(8rem, 1fr) 5.5rem;
+      align-items: center;
+      gap: 1rem;
+    }
+    .change-track { position: relative; height: 1rem; background: linear-gradient(to right, transparent calc(50% - 1px), #738792 calc(50% - 1px), #738792 calc(50% + 1px), transparent calc(50% + 1px)); }
+    .change-bar { position: absolute; top: 0; height: 100%; border-radius: 2px; background: var(--blue); }
+    .change-bar.negative { background: var(--orange); }
+    .change-value { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
     .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
     .scatter-grid { stroke: var(--line); stroke-width: 1; }
     .scatter-axis { fill: var(--ink-muted); font-size: 12px; }
@@ -105,6 +115,8 @@
       main { padding: 1rem; }
       header { padding: 2.5rem 1.25rem; }
       .chart-data { grid-template-columns: 1fr; }
+      .change-row { grid-template-columns: minmax(0, 1fr) 4.5rem; gap: 0.45rem 0.75rem; }
+      .change-row .change-track { grid-column: 1 / -1; grid-row: 2; }
     }
   </style>
 </head>
@@ -112,7 +124,7 @@
   <header>
     <p class="eyebrow">College-town home sales</p>
     <h1>What homes sold for across college-town cities</h1>
-    <p>Three views of sale prices and city rankings, calculated from every row in the dataset in your browser.</p>
+    <p>Four views of sale prices and city rankings, calculated from every row in the dataset in your browser.</p>
   </header>
 
   <main>
@@ -144,6 +156,15 @@
       <div id="q3-chart" class="chart" aria-label="City mean-price ranks with all rows versus valid prices only"></div>
       <div id="q3-data" class="chart-data" role="list" aria-label="Exact city ranks under both price rules"></div>
     </section>
+
+    <section aria-labelledby="q4-heading">
+      <p class="eyebrow">Q4</p>
+      <h2 id="q4-heading">How did median sale prices change by campus area from 2024 to 2025?</h2>
+      <p id="q4-answer" class="answer">Calculating campus-area medians…</p>
+      <p class="chart-note">Percent change in median sale price by campus area, using sales from the year they closed and valid prices from $10,000 to $5,000,000 inclusive. The center line is 0%.</p>
+      <div id="q4-chart" class="chart" role="list" aria-label="Percent change in median sale price by campus area"></div>
+      <div id="q4-data" class="chart-data" role="list" aria-label="2024 and 2025 median prices and percentage changes by campus area"></div>
+    </section>
   </main>
 
   <footer>
@@ -159,6 +180,10 @@
     const percent = new Intl.NumberFormat("en-US", {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1
+    });
+    const percentTwoDecimals = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
 
     function parseCsv(text) {
@@ -206,8 +231,10 @@
       const cityIndex = headers.indexOf("city");
       const stateIndex = headers.indexOf("state");
       const priceIndex = headers.indexOf("sale_price");
-      if ([cityIndex, stateIndex, priceIndex].some((index) => index < 0)) {
-        throw new Error("The CSV is missing a required city, state, or sale_price column.");
+      const campusIndex = headers.indexOf("university");
+      const saleDateIndex = headers.indexOf("sale_date");
+      if ([cityIndex, stateIndex, priceIndex, campusIndex, saleDateIndex].some((index) => index < 0)) {
+        throw new Error("The CSV is missing a required city, state, sale_price, university, or sale_date column.");
       }
 
       return rows.slice(1).map((values, index) => {
@@ -218,7 +245,9 @@
         if (!Number.isFinite(price)) throw new Error(`CSV row ${index + 2} has an invalid sale_price.`);
         return {
           city: `${values[cityIndex]}, ${values[stateIndex]}`,
-          price
+          price,
+          campus: values[campusIndex],
+          saleDate: values[saleDateIndex]
         };
       });
     }
@@ -278,6 +307,7 @@
           const sales = parseCsv(text);
           const allCities = new Map();
           const validCities = new Map();
+          const campusYearPrices = new Map();
 
           for (const sale of sales) {
             if (!allCities.has(sale.city)) allCities.set(sale.city, []);
@@ -285,6 +315,12 @@
             if (sale.price >= 10000 && sale.price <= 5000000) {
               if (!validCities.has(sale.city)) validCities.set(sale.city, []);
               validCities.get(sale.city).push(sale.price);
+            }
+            const saleYear = sale.saleDate.slice(0, 4);
+            if (sale.price >= 10000 && sale.price <= 5000000 && (saleYear === "2024" || saleYear === "2025")) {
+              const key = `${sale.campus}\t${saleYear}`;
+              if (!campusYearPrices.has(key)) campusYearPrices.set(key, []);
+              campusYearPrices.get(key).push(sale.price);
             }
           }
 
@@ -517,6 +553,67 @@
             q3Data.append(dataLine);
           }
           q3Chart.append(slope);
+
+          const campuses = [...new Set([...campusYearPrices.keys()].map((key) => key.split("\t")[0]))];
+          const q4Summaries = campuses.map((campus) => {
+            const prices2024 = campusYearPrices.get(`${campus}\t2024`) || [];
+            const prices2025 = campusYearPrices.get(`${campus}\t2025`) || [];
+            if (!prices2024.length || !prices2025.length) {
+              throw new Error(`${campus} is missing valid sales for 2024 or 2025.`);
+            }
+            const median2024 = median(prices2024);
+            const median2025 = median(prices2025);
+            return {
+              campus,
+              median2024,
+              median2025,
+              change: ((median2025 - median2024) / median2024) * 100
+            };
+          }).sort((a, b) => b.change - a.change || a.campus.localeCompare(b.campus));
+          if (q4Summaries.length === 0) throw new Error("No campus areas have valid sales in both 2024 and 2025.");
+
+          const decreases = q4Summaries.filter((summary) => summary.change < 0);
+          const largestIncrease = q4Summaries[0];
+          const decreaseText = decreases.length
+            ? decreases.map((summary) => `${summary.campus} (${percentTwoDecimals.format(summary.change)}%)`).join("; ")
+            : "none";
+          document.querySelector("#q4-answer").textContent =
+            `The largest increase was in ${largestIncrease.campus}: ${money.format(largestIncrease.median2024)} in 2024 to ${money.format(largestIncrease.median2025)} in 2025 (${percentTwoDecimals.format(largestIncrease.change)}%). Decreases: ${decreaseText}. Changes for every campus area: ${q4Summaries.map((summary) => `${summary.campus} ${summary.change > 0 ? "+" : ""}${percentTwoDecimals.format(summary.change)}%`).join("; ")}.`;
+
+          const q4Chart = document.querySelector("#q4-chart");
+          const maxChange = Math.max(...q4Summaries.map((summary) => Math.abs(summary.change)));
+          for (const summary of q4Summaries) {
+            const row = document.createElement("div");
+            row.className = "change-row";
+            row.setAttribute("role", "listitem");
+            const campusLabel = document.createElement("span");
+            campusLabel.className = "city";
+            campusLabel.textContent = summary.campus;
+            const track = document.createElement("div");
+            track.className = "change-track";
+            track.setAttribute("aria-label", `${percentTwoDecimals.format(summary.change)} percent change`);
+            const bar = document.createElement("div");
+            bar.className = summary.change < 0 ? "change-bar negative" : "change-bar";
+            const width = Math.abs(summary.change) / maxChange * 50;
+            bar.style.width = `${width}%`;
+            bar.style.left = summary.change < 0 ? `${50 - width}%` : "50%";
+            const tooltip = document.createElement("span");
+            tooltip.className = "change-value";
+            tooltip.textContent = `${summary.change > 0 ? "+" : ""}${percentTwoDecimals.format(summary.change)}%`;
+            row.append(campusLabel, track, tooltip);
+            track.append(bar);
+            q4Chart.append(row);
+
+            const dataLine = document.createElement("p");
+            dataLine.setAttribute("role", "listitem");
+            const campusName = document.createElement("strong");
+            campusName.textContent = `${summary.campus}: `;
+            dataLine.append(
+              campusName,
+              document.createTextNode(`2024 median ${money.format(summary.median2024)}; 2025 median ${money.format(summary.median2025)}; change ${summary.change > 0 ? "+" : ""}${percentTwoDecimals.format(summary.change)}%`)
+            );
+            document.querySelector("#q4-data").append(dataLine);
+          }
 
           const status = document.querySelector("#status");
           status.textContent = `Analyzed ${sales.length.toLocaleString("en-US")} sales across ${allSummaries.length} cities.`;
