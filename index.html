@@ -117,6 +117,11 @@
     .chart-data p { margin: 0; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
     .chart-data strong { color: #105b70; }
     .chart-note { margin-bottom: 0.5rem; }
+    table { width: 100%; margin-top: 1rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    caption { margin-bottom: 0.5rem; font-weight: 650; text-align: left; }
+    th, td { padding: 0.65rem; border: 1px solid var(--line); text-align: left; }
+    thead { background: #eaf3f5; }
+    article + article { margin-top: 2rem; }
 
     .status { padding: 1rem; border-radius: 0.5rem; background: #eaf3f5; color: #244b5a; }
     .status.error { background: #fff0ed; color: #7a2417; }
@@ -265,6 +270,33 @@
       <p id="q10-answer" class="answer">Calculating campus distance…</p>
       <p class="chart-note">Uses sales in the selected campus area with at least the selected bedroom count and sale prices from $10,000 up to the maximum budget, inclusive. The histogram uses 1-mile bins; the dashed line marks the median miles_to_campus.</p>
       <div id="q10-chart" class="chart" aria-label="Distribution of miles to campus for sales meeting the selected filters"></div>
+    </section>
+
+    <section aria-labelledby="insights-heading">
+      <p class="eyebrow">Analysis notes</p>
+      <h2 id="insights-heading">Insights</h2>
+
+      <article aria-labelledby="p1-heading">
+        <h3 id="p1-heading">P1. Handling implausible sale prices</h3>
+        <p>The data description flags prices below $10,000 and above $5,000,000 as implausible. I used $10,000 through $5,000,000, inclusive, as the valid-price rule whenever a question calls for valid prices. It excludes 71 of 35,442 sales: 40 below $10,000 (including four below $1,000, one of them $0) and 31 above $5,000,000. The largest recorded price is $81,510,000. The cutoff is explicit and repeatable; it avoids letting a handful of extreme values dominate price averages while retaining the boundary values.</p>
+        <p>The effect is visible in the whole-dataset summary: filtering out those 71 observations lowers the mean by $8,408.24, while the median remains $410,000. That contrast is why a mean needs a stated price rule. Rankings can change too: applying the valid-price rule moves Athens, GA from 9th to 11th in mean sale price, while Madison, WI rises from 10th to 9th and State College, PA from 11th to 10th. The questions that explicitly request all rows still use all rows—for example Q2 and Q3’s all-row ranking—so the rule is not silently imposed where it would change the question.</p>
+        <table>
+          <caption>Whole-dataset sale-price summary before and after the valid-price rule</caption>
+          <thead>
+            <tr><th scope="col">Price set</th><th scope="col">Sales</th><th scope="col">Mean sale price</th><th scope="col">Median sale price</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">All recorded prices</th><td>35,442</td><td>$509,380.43</td><td>$410,000</td></tr>
+            <tr><th scope="row">$10,000–$5,000,000 inclusive</th><td>35,371</td><td>$500,972.19</td><td>$410,000</td></tr>
+          </tbody>
+        </table>
+      </article>
+
+      <article aria-labelledby="p2-heading">
+        <h3 id="p2-heading">P2. Using a coding agent</h3>
+        <p>My experience on this project was different from working only in a pandas or SQL notebook because the analysis had to become a working website, not just a set of tables. The agent could make the calculations part of the page, add interactive filters such as Q7’s bedroom selector and Q8’s price limits, and keep the charts, written answers, and pull request together. That integration would have taken extra steps after a notebook analysis. A notebook would still be a comfortable place to quickly inspect groups and try alternative summaries; I used independent Python CSV calculations here to check the reported results rather than claiming that a notebook was unnecessary.</p>
+        <p>The agent also made a real ranking-direction mistake in Q3: it initially described Athens as rising when its rank actually moved from 9th with all rows to 11th with valid prices. Comparing the implementation with an independently sorted ranking exposed the sign error, and the chart output was corrected to say Athens dropped two places while Madison and State College each rose one. That was a useful reminder not to trust generated prose just because the page renders. For this deliverable, I prefer the coding-agent approach paired with independent calculations: it produces the finished, interactive report in the same workflow, while the separate data checks provide a practical safeguard against a plausible-looking mistake.</p>
+      </article>
     </section>
   </main>
 
