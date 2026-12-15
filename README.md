@@ -1,51 +1,42 @@
-# [Your site's title]
+# College-town home sales report
 
-## Start here (delete this section before you submit)
-
-This repository is your starting point for the Home Sales case. It already holds the dataset, its description sheet, project instructions for your AI coding agent, and outlines of the README and agent log that the case asks for.
-
-1. **Turn on GitHub Pages.** In this repository, open **Settings**, then **Pages**. Under "Build and deployment," set **Source** to **GitHub Actions**. GitHub may suggest workflows to add. Skip them: this repository already has one, `.github/workflows/pages.yml`.
-2. **Publish for the first time.** Open the **Actions** tab, choose **Publish site to GitHub Pages** in the sidebar, click **Run workflow**, then click **Run workflow** again to confirm. If the tab already shows a failed run from when you created the repository, that's expected: Pages wasn't turned on yet. When the new run shows a green check, your site is at `https://your-username.github.io/your-repo-name/`. It shows a placeholder page until you replace `index.html`.
-
-    From then on, every push to the main branch publishes the site within a few minutes. If the live site doesn't show a change, open the **Actions** tab. A red X means the publish failed, and the run's log says why.
-3. **Open the repository in your AI coding agent.** Its project instructions are in `AGENTS.md`. If your agent reads its instructions from a file with a different name, check its documentation and copy `AGENTS.md` to that name. Add to the instructions as you learn what your agent needs.
-4. **Read `docs/data_description_sheet.md`** before you ask the agent for any analysis.
-5. **Build in small steps,** as the setup guide describes. Add an entry to `AGENT_LOG.md` each time you work with the agent.
-6. **Fill in every section below** before you submit.
-
-| Path | What it is |
-|---|---|
-| `index.html` | A placeholder page. Replace it with your site. |
-| `data/college_town_home_sales.csv` | The dataset, version 1.0: 35,442 rows. Your site reads this file. |
-| `data/college_town_home_sales.xlsx`, `.sqlite`, `.duckdb`, `.parquet` | The same data in Excel, SQLite, DuckDB and Parquet formats, with identical values |
-| `docs/data_description_sheet.md` | What every column means, and five problems in the data |
-| `AGENTS.md` | Project instructions for your AI coding agent |
-| `AGENT_LOG.md` | Your agent log |
-| `scripts/` | Scripts that make smaller data files for the site |
-| `.github/workflows/pages.yml` | Publishes the site to GitHub Pages each time you push to main. It publishes your files as they are. If you switch to a framework that needs a build step, have your agent update it. |
-
-Don't edit any of the five dataset files. Your site needs only the CSV file. The other formats make it easier to check numbers a second way, for example with a pivot table in Excel or a SQL query on the SQLite file. In SQLite and DuckDB, the table is named `home_sales`.
-
-## What this site is for
-
-_Replace this line with your site's question and audience, or a short description of the site._
+An interactive report exploring 35,442 completed home sales across 18 cities and 11 university campus areas.
 
 ## Live site
 
-https://your-username.github.io/your-repo-name/
+[Open the College-town home sales report](https://czamo-rgb.github.io/final_on_home_sales_copilot/)
 
-## Data notes
+## What the site answers
 
-_Replace this line. Say which rows you left out and why, and how each figure on the site is defined. "Five things that will bite you" in the description sheet lists the problems to cover._
+The report presents ten questions about sale prices, campus areas, and home sales:
 
-## Tools we used
+1. Which city has the highest median sale price?
+2. Where is the mean sale price furthest above the median, and what explains the gap?
+3. Which cities change rank when mean sale prices use valid prices instead of all rows?
+4. How did campus-area median sale prices change from 2024 to 2025?
+5. What is the median days on market for each campus area?
+6. How does annual property tax compare with sale price by campus area?
+7. For an exact bedroom count, which city has the lowest median sale price?
+8. For a selected price range, which city has the shortest median days on market?
+9. How many sales closed in each month for a selected city and year?
+10. For selected campus, budget, and bedroom filters, what is the median distance to campus?
 
-_Replace this line with your AI coding agent or agents, and any libraries and other tools you used._
+An interactive explorer complements the questions with filters for campus or city, sale year, bedrooms, sale-price range, living area, garage, basement, and fireplace. Its city map uses each city's median recorded sale coordinates. The explorer also shows matching-sale metrics, compares two cities, and provides a sortable results table. Filter choices are saved in the page URL so the view can be shared.
+
+## Data and methods
+
+The site reads [`data/college_town_home_sales.csv`](data/college_town_home_sales.csv) in the browser. The explorer uses sale prices from $10,000 to $5,000,000 inclusive by default. Individual questions follow the price and grouping rules stated in their sections; questions that explicitly use all rows retain implausible prices rather than silently filtering them.
+
+Days on market is the number of days from `list_date` to `contract_date`; records missing either date are excluded, not treated as zero. The city map plots median `latitude` and `longitude` for each city's sales because the dataset does not contain campus coordinates. Blank home-feature values are treated as unknown, not as “No”; records with missing living area do not match an active living-area range.
+
+See the [data description sheet](docs/data_description_sheet.md) for column definitions, data quality notes, and source details. Displayed statistics are calculated from the source CSV; no dataset files are modified.
+
+## How it was built
+
+I built the report iteratively with the GitHub Copilot coding agent, directing the analyses and reviewing the results. It uses plain HTML, CSS, and JavaScript with no build step or charting library. The page calculates summaries from the CSV in the browser and draws charts with SVG and CSS. Google Fonts supplies DM Sans and DM Serif Display. GitHub Actions publishes the repository root to GitHub Pages.
+
+The page was checked in a browser with the dataset, including filter changes, map selection, URL restoration, table sorting, theme switching, and mobile layouts.
 
 ## Citation
 
 College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.
-
-## Who did what
-
-_For teams: replace this line with each member's name and what they did. If you worked alone, delete this section._
